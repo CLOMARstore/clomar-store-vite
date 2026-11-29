@@ -1,55 +1,61 @@
-# Clomar Store V04.6.2
+# Clomar Store V04.6.3
 
-Corrección del registro de productos y compatibilidad del esquema Supabase para galería, descuentos y publicación en el catálogo.
+Corrección de alta y edición de productos, variantes, galería, descuentos y publicación para instalaciones Supabase que todavía tienen un esquema parcial.
 
-## Qué corrige
+## Qué se corrigió
 
-- Consolida en una sola migración las columnas que utiliza el formulario de productos, incluidas `image_urls`, `catalog_original_price`, `catalog_discount_percent` y `catalog_discount_active`.
-- Añade la función RPC que entrega los metadatos públicos de galería y descuentos sin exponer costo ni stock.
-- Configura el bucket `product-images` y políticas de Storage para imágenes.
-- Añade políticas RLS de lectura por tienda y escritura para usuarios activos con rol Dueño, Administrador o Almacén, si existe `public.profiles`; sustituye la política genérica inicial que permitía operar sobre cualquier tienda.
-- Comprueba el esquema antes de subir una imagen, para evitar archivos huérfanos cuando falta una migración.
-- Genera automáticamente un código interno si se deja vacío.
-- Hace visibles en el formulario los controles necesarios para publicar un producto y explica cuándo debe validarse el precio.
+- El formulario ya no cancela todo el registro porque falte una columna opcional de promociones o galería.
+- Si falta una columna opcional, el sistema intenta guardar los datos básicos del inventario y comunica qué función quedó pendiente.
+- Si no están disponibles las columnas de descuento, el sistema conserva el precio regular; no guarda un precio rebajado sin sus metadatos.
+- Si faltan las columnas de publicación, el producto queda como borrador.
+- Si falla la subida de una imagen a Storage, el registro básico puede continuar y se informa al usuario.
+- La migración V04.6.3 añade las columnas que utiliza el formulario y configura la función de metadatos del catálogo.
+- La migración valida la estructura de `profiles` antes de reemplazar políticas RLS. Si no encuentra las columnas necesarias, conserva las políticas existentes y emite un aviso.
+- Se incluye un diagnóstico de solo lectura para revisar columnas, políticas, bucket y `store_id`.
 
 ## PASO 1 — actualizar Supabase (obligatorio)
 
-1. Abre el proyecto de Supabase que utiliza Clomar Store.
+1. Abre el proyecto `clomar-store-pro` en Supabase.
 2. Entra a **SQL Editor → New query**.
-3. Abre `supabase/migrate_v0462_products_promotions_gallery.sql`.
-4. Copia el archivo completo y ejecútalo con **Run**.
-5. Revisa que la consulta final muestre las columnas `catalog_discount_active`, `catalog_discount_percent`, `catalog_original_price` e `image_urls`.
-6. Revisa el diagnóstico de `store_id`: los productos y el perfil del propietario deben corresponder a la misma tienda. La migración no reasigna automáticamente productos a otra tienda.
+3. Abre `supabase/migrate_v0463_products_promotions_gallery_fix.sql`.
+4. Copia y ejecuta el archivo completo.
+5. Verifica que aparezcan `catalog_original_price`, `catalog_discount_percent`, `catalog_discount_active` e `image_urls`.
+6. Si la consulta muestra un aviso sobre `profiles`, conserva el mensaje y comparte el resultado. No ejecutes migraciones antiguas en cadena.
 
-La migración es idempotente: puede ejecutarse más de una vez y no borra productos ni modifica precios, stock, ventas o imágenes existentes.
+Si el SQL Editor devuelve un error, copia el error completo. No se debe asumir que la migración terminó correctamente.
 
-## PASO 2 — subir a GitHub y Vercel
+## PASO 2 — GitHub
 
 1. Descomprime el ZIP.
-2. Sube el contenido del proyecto al repositorio GitHub, reemplazando los archivos anteriores.
-3. Conserva en Vercel las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-4. No subas archivos `.env` ni claves privadas.
-5. Espera que termine el despliegue y recarga la tienda con `Ctrl + F5`.
+2. Sube el contenido del proyecto al repositorio `CLOMARstore/clomar-store-vite`, rama `main`.
+3. No subas `.env.local`, `.env`, claves `service_role` ni tokens privados.
 
-## PASO 3 — crear y publicar un producto
+## PASO 3 — Vercel
+
+En **Settings → Environment Variables**, comprueba que:
+
+- `VITE_SUPABASE_URL` sea exactamente el Project URL de `clomar-store-pro`.
+- `VITE_SUPABASE_ANON_KEY` sea la clave pública anon/publishable del mismo proyecto.
+
+Después realiza un nuevo Deploy y recarga con `Ctrl + F5`.
+
+El archivo `.env.example` contiene solo marcadores de posición. No es una credencial válida.
+
+## PASO 4 — registrar y publicar
 
 En **Panel → Productos → Nuevo producto**:
 
-1. Completa nombre, categoría, precio, stock, tallas y colores. El código interno puede dejarse vacío: se genera automáticamente.
-2. Para activar una promoción, marca **Descuento del producto → Activar** e ingresa el porcentaje. El formulario calcula el precio final.
-3. Para que el producto aparezca en la tienda virtual, activa **Mostrar este producto en el catálogo**, selecciona **Estado web: Publicado** y **Estado del precio: Validado**.
-4. Agrega la descripción comercial y las URL adicionales de imágenes si corresponde.
-5. Guarda el producto.
+1. Completa nombre, categoría, precio, costo y stock.
+2. Registra las tallas y colores disponibles.
+3. Añade una imagen principal y, si lo necesitas, URL adicionales, una por línea.
+4. Para una oferta, activa **Descuento del producto** e indica el porcentaje. El precio final se calcula automáticamente.
+5. Para mostrar el artículo en la tienda, activa **Mostrar este producto en el catálogo**, selecciona **Publicado** y establece **Estado del precio: Validado**.
+6. Guarda el producto.
 
-Si el precio aún no está confirmado, guarda como borrador. Luego puedes validarlo y publicarlo desde **Catálogo público**.
+## Si no aparecen productos en el catálogo
 
-## Verificación recomendada
+Ejecuta `supabase/diagnostico_v0463_schema_tienda.sql`. Revisa la distribución de `store_id` y compárala con el ID de tienda del perfil propietario. La migración no reasigna automáticamente productos entre tiendas.
 
-- Crear un producto de prueba sin imagen y sin descuento.
-- Crear otro producto con una URL principal, dos URL adicionales y un descuento de prueba.
-- Publicar solo cuando el precio esté validado.
-- Comprobar que el catálogo muestre el precio anterior tachado, el precio promocional y las imágenes adicionales.
+## Alcance de la validación
 
-## Importante
-
-Subir el SQL a GitHub no actualiza la base de datos. Debes ejecutar la migración en el SQL Editor del proyecto Supabase correcto. El despliegue del frontend tampoco ejecuta el SQL automáticamente.
+El paquete contiene correcciones de código y SQL. La base Supabase y el despliegue Vercel deben actualizarse desde sus respectivos paneles; no se afirma que esos servicios remotos hayan sido modificados desde este archivo.

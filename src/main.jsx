@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V04.6.2 · Alta de productos, promociones y galería';
+const APP_VERSION = 'V04.6.3 · Registro resistente y esquema Supabase';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -148,6 +148,44 @@ const productDiscountInfo = (product) => {
   return { active: enabled, current, original, percent, savings: enabled ? original - current : 0 };
 };
 const splitImageUrls = (value = '') => [...new Set(String(value || '').split(/\r?\n/).map(url => url.trim()).filter(url => /^https?:\/\//i.test(url)))];
+
+// Columnas opcionales: si una instalación antigua aún no recibió una migración,
+// el inventario puede guardar el producto básico sin perder su precio regular.
+const OPTIONAL_PRODUCT_SCHEMA_COLUMNS = new Set([
+  'barcode', 'subcategory', 'category_id', 'subcategory_id', 'brand', 'size',
+  'color', 'description', 'image_path', 'image_urls', 'catalog_description',
+  'catalog_original_price', 'catalog_discount_percent', 'catalog_discount_active',
+  'public_visible', 'catalog_status', 'catalog_featured', 'catalog_position',
+  'catalog_updated_at', 'price_status', 'margin_target', 'min_price', 'price_notes',
+  'price_updated_at', 'price_updated_by', 'active', 'created_by', 'updated_at',
+]);
+
+const PRODUCT_PROMOTION_SCHEMA_COLUMNS = [
+  'catalog_original_price', 'catalog_discount_percent', 'catalog_discount_active',
+];
+const PRODUCT_PUBLICATION_SCHEMA_COLUMNS = [
+  'public_visible', 'catalog_status', 'catalog_featured', 'catalog_position',
+  'catalog_updated_at',
+];
+
+const missingProductColumnFromError = (error) => {
+  const message = [
+    error?.message,
+    error?.details,
+    error?.hint,
+  ].filter(Boolean).join(' ');
+  const patterns = [
+    /Could not find the ['"]([^'"]+)['"] column of ['"]products['"] in the schema cache/i,
+    /column\s+(?:public\.)?products\.([a-z_][a-z0-9_]*)\s+does not exist/i,
+    /column\s+['"]?([a-z_][a-z0-9_]*)['"]?\s+of relation\s+['"]?products['"]?/i,
+    /column\s+['"]?([a-z_][a-z0-9_]*)['"]?\s+does not exist/i,
+  ];
+  for (const pattern of patterns) {
+    const match = message.match(pattern);
+    if (match?.[1]) return match[1].toLowerCase();
+  }
+  return '';
+};
 const generateProductCode = () => {
   const token = typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
@@ -2918,14 +2956,25 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
     if (form.price_status === 'Validado' && asNum(form.min_price) > 0 && effectivePricePreview < asNum(form.min_price)) return alert('El precio promocional no puede ser menor al precio mínimo permitido.');
     if (form.public_visible && form.catalog_status === 'Publicado' && form.price_status !== 'Validado') return alert('Para publicar este producto, cambia “Estado del precio” a “Validado”. Si todavía no está confirmado, guárdalo como borrador.');
     if (form.public_visible && form.catalog_status === 'Publicado' && effectivePricePreview <= 0) return alert('Para publicar, registra un precio mayor a cero.');
+
     setSaving(true);
     try {
-      // Comprueba el esquema antes de subir imágenes para evitar archivos huérfanos.
-      const { error: schemaError } = await supabase.from('products')
-        .select('id,store_id,catalog_original_price,catalog_discount_percent,catalog_discount_active,image_urls,public_visible,catalog_status,price_status')
+      // Solo se comprueban las columnas estructurales. Las columnas de promociones,
+      // galería y publicación se validan al guardar, sin bloquear todo el inventario.
+      const { error: coreSchemaError } = await supabase
+        .from('products')
+        .select('id,store_id')
         .limit(0);
-      if (schemaError) throw schemaError;
-      const imageData = await uploadProductImage();
+      if (coreSchemaError) throw coreSchemaError;
+
+      let imageData = { image_url: form.image_url || '', image_path: form.image_path || '' };
+      let imageUploadWarning = '';
+      try {
+        imageData = await uploadProductImage();
+      } catch (uploadError) {
+        // Una falla del bucket no debe impedir registrar el producto.
+        imageUploadWarning = `La imagen seleccionada no se pudo subir a Storage: ${uploadError?.message || 'bucket no disponible'}. Puedes agregarla después mediante una URL.`;
+      }
       const codeValue = form.code.trim() || generateProductCode();
       const payload = {
         code: codeValue,
@@ -2962,40 +3011,140 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
         image_url: imageData.image_url,
         image_path: imageData.image_path,
       };
+
       const productStoreId = effectiveStoreId;
       const wasEditing = Boolean(editingProductId);
-      if (wasEditing) {
-        const { data: updatedRows, error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', productStoreId).select('id');
-        if (error) throw error;
-        if (!updatedRows?.length) throw new Error('No se confirmó la actualización del producto. Verifica que pertenezca a esta tienda y que tu usuario tenga permiso de edición.');
-      } else {
-        const { error } = await supabase.from('products').insert({
-          ...payload,
-          status: 'Activo',
-          active: true,
-          store_id: productStoreId,
-          created_by: profile?.id || null,
-        }).select('id').single();
-        if (error) throw error;
+      let candidatePayload = wasEditing
+        ? { ...payload, updated_at: new Date().toISOString() }
+        : {
+            ...payload,
+            status: 'Activo',
+            active: true,
+            store_id: productStoreId,
+            created_by: profile?.id || null,
+          };
+      const skippedSchemaColumns = new Set();
+      let saved = false;
+      let saveError = null;
+
+      // Reintenta solo cuando PostgREST identifica una columna opcional ausente.
+      // Nunca elimina store_id, id, code, name ni los campos básicos del inventario.
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        const response = wasEditing
+          ? await supabase.from('products')
+              .update(candidatePayload)
+              .eq('id', editingProductId)
+              .eq('store_id', productStoreId)
+              .select('id')
+          : await supabase.from('products')
+              .insert(candidatePayload)
+              .select('id')
+              .single();
+
+        if (!response.error) {
+          if (wasEditing && !response.data?.length) {
+            throw new Error('No se confirmó la actualización del producto. Verifica que pertenezca a esta tienda y que tu usuario tenga permiso de edición.');
+          }
+          if (!wasEditing && !response.data?.id) {
+            throw new Error('Supabase no confirmó el registro del producto. Revisa las políticas de lectura e inserción de la tabla products.');
+          }
+          saved = true;
+          break;
+        }
+
+        saveError = response.error;
+        const missingColumn = missingProductColumnFromError(response.error);
+        if (!missingColumn || !OPTIONAL_PRODUCT_SCHEMA_COLUMNS.has(missingColumn) || !(missingColumn in candidatePayload)) {
+          throw response.error;
+        }
+
+        skippedSchemaColumns.add(missingColumn);
+
+        if (PRODUCT_PROMOTION_SCHEMA_COLUMNS.includes(missingColumn)) {
+          // Sin columnas de promoción, no se debe guardar accidentalmente el precio rebajado.
+          candidatePayload.price = regularPricePreview;
+          PRODUCT_PROMOTION_SCHEMA_COLUMNS.forEach(column => {
+            if (column in candidatePayload) {
+              skippedSchemaColumns.add(column);
+              delete candidatePayload[column];
+            }
+          });
+        }
+
+        if (PRODUCT_PUBLICATION_SCHEMA_COLUMNS.includes(missingColumn) || missingColumn === 'price_status') {
+          // La ficha queda como borrador hasta que exista el esquema de publicación.
+          PRODUCT_PUBLICATION_SCHEMA_COLUMNS.forEach(column => {
+            if (column in candidatePayload) {
+              skippedSchemaColumns.add(column);
+              delete candidatePayload[column];
+            }
+          });
+          if ('price_status' in candidatePayload) {
+            skippedSchemaColumns.add('price_status');
+            delete candidatePayload.price_status;
+          }
+        }
+
+        delete candidatePayload[missingColumn];
       }
+
+      if (!saved) throw saveError || new Error('No se pudo guardar el producto. Revisa el esquema de Supabase.');
+
       setForm(emptyForm);
       setEditingProductId('');
       setImageFile(null);
       setPreviewUrl('');
       await reload?.();
-      alert(wasEditing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.');
       setFormOpen(false);
+
+      if (skippedSchemaColumns.size || imageUploadWarning) {
+        const skipped = [...skippedSchemaColumns];
+        const promotionSkipped = skipped.some(column => PRODUCT_PROMOTION_SCHEMA_COLUMNS.includes(column));
+        const publicationSkipped = skipped.some(column => PRODUCT_PUBLICATION_SCHEMA_COLUMNS.includes(column) || column === 'price_status');
+        const gallerySkipped = skipped.includes('image_urls');
+        const variantSkipped = skipped.some(column => ['size', 'color'].includes(column));
+        const notes = [
+          promotionSkipped ? 'El producto se guardó con su precio regular; el descuento no se activó.' : '',
+          publicationSkipped ? 'El producto quedó como borrador y no se publicó en la tienda virtual.' : '',
+          gallerySkipped ? 'No se guardaron las URL adicionales de imágenes.' : '',
+          variantSkipped ? 'Algunas opciones de talla o color no se guardaron.' : '',
+          skipped.includes('catalog_description') ? 'La descripción comercial para el catálogo no se guardó.' : '',
+          skipped.includes('description') ? 'La descripción interna no se guardó.' : '',
+          skipped.some(column => ![
+            ...PRODUCT_PROMOTION_SCHEMA_COLUMNS,
+            ...PRODUCT_PUBLICATION_SCHEMA_COLUMNS,
+            'price_status', 'image_urls', 'size', 'color',
+            'catalog_description', 'description',
+          ].includes(column))
+            ? `Otros campos opcionales pendientes: ${skipped.filter(column => ![
+                ...PRODUCT_PROMOTION_SCHEMA_COLUMNS,
+                ...PRODUCT_PUBLICATION_SCHEMA_COLUMNS,
+                'price_status', 'image_urls', 'size', 'color',
+                'catalog_description', 'description',
+              ].includes(column)).join(', ')}.`
+            : '',
+          imageUploadWarning,
+        ].filter(Boolean);
+        const schemaNotice = skipped.length
+          ? '\n\nEjecuta supabase/migrate_v0463_products_promotions_gallery_fix.sql en el SQL Editor del proyecto correcto. Luego recarga con Ctrl + F5 y vuelve a editar el producto para completar esos datos.'
+          : '';
+        alert(
+          `${wasEditing ? 'Producto actualizado' : 'Producto registrado'} en el inventario.\n\n${notes.join('\n') || 'Algunos datos opcionales no pudieron guardarse.'}${schemaNotice}`
+        );
+      } else {
+        alert(wasEditing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.');
+      }
     } catch (error) {
       console.error('Error al guardar producto:', error);
       const message = String(error?.message || '');
       const errorText = [error?.code, message, error?.details, error?.hint].filter(Boolean).join(' · ');
       const schemaProblem = /PGRST204|PGRST202|schema cache|could not find.*column|column.*does not exist/i.test(errorText);
       if (schemaProblem) {
-        alert(`Supabase todavía no tiene actualizado el esquema de Clomar Store. Ejecuta completo el archivo supabase/migrate_v0462_products_promotions_gallery.sql en el SQL Editor del proyecto correcto. Después espera unos segundos, recarga esta página con Ctrl + F5 y vuelve a guardar. Detalle: ${message}`);
+        alert(`El esquema principal de Supabase todavía no está completo. Ejecuta supabase/migrate_v0463_products_promotions_gallery_fix.sql en el proyecto clomar-store-pro y verifica que VITE_SUPABASE_URL en Vercel apunte a ese mismo proyecto. Detalle: ${message}`);
       } else if (error?.code === '23505' || /duplicate key|unique constraint/i.test(errorText)) {
         alert('Ese código de producto ya existe. Deja vacío el campo “Código interno” para que Clomar genere uno automáticamente, o escribe un código diferente.');
       } else if (error?.code === '42501' || /row-level security|permission denied/i.test(errorText)) {
-        alert('Supabase rechazó el registro por permisos. Verifica que tu usuario esté Activo, que tenga rol Dueño, Administrador o Almacén y que su tienda coincida con el ID de tienda del producto. Ejecuta la migración V04.6.2 y revisa las políticas RLS.');
+        alert('Supabase rechazó el registro por permisos. Verifica que tu usuario esté Activo, tenga rol Dueño, Administrador o Almacén y que el ID de tienda de su perfil coincida con el producto. Revisa las políticas RLS.');
       } else {
         alert(errorText || 'No se pudo guardar el producto.');
       }

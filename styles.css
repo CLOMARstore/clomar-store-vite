@@ -10099,7 +10099,7 @@ body.clomar-public-catalog #root {
 }
 /* FIN CLOMAR STORE V04.6 */
 
-/* V04.6.2 — instrucciones visibles para publicar productos */
+/* V04.6.3 — registro resistente y esquema Supabase */
 .catalog-inline-config-primary{margin:2px 0 4px;padding:16px 17px;border-color:#d7e2f0;background:linear-gradient(135deg,#f8fbff 0%,#fff 100%);box-shadow:0 8px 24px rgba(15,35,65,.045)}
 .catalog-inline-config-primary>strong{font-size:15px;letter-spacing:-.01em}
 .catalog-publish-help{margin:0;padding:10px 12px;border-radius:10px;background:#fff7df;color:#72531a;font-size:12px;line-height:1.5;font-weight:650}
