@@ -4786,18 +4786,40 @@ function PublicCatalogApp() {
   if (error) return <main className="catalog-public-shell"><section className="catalog-public-error"><h1>Catálogo temporalmente no disponible</h1><p>{error}</p><button className="primary-btn" onClick={loadCatalog}>Reintentar</button></section></main>;
 
   return (
-    <main className={`catalog-public-shell catalog-v326-shell catalog-v328-shell catalog-v329-shell catalog-v331-shell catalog-v333-shell catalog-v337-shell ${activeSection === 'home' ? 'catalog-v335-home-view catalog-v337-home-view' : 'catalog-v335-shop-view catalog-v337-shop-view'} ${mobileFiltersOpen ? 'filters-open' : ''}`}>
-      <header className="catalog-public-header catalog-v328-header catalog-v329-header catalog-v331-header catalog-v333-header">
+    <main className={`catalog-public-shell catalog-v326-shell catalog-v328-shell catalog-v329-shell catalog-v331-shell catalog-v333-shell catalog-v337-shell clomar-v4-shell ${activeSection === 'home' ? 'catalog-v335-home-view catalog-v337-home-view' : 'catalog-v335-shop-view catalog-v337-shop-view'} ${mobileFiltersOpen ? 'filters-open' : ''}`}>
+      <header className="catalog-public-header catalog-v328-header catalog-v329-header catalog-v331-header catalog-v333-header clomar-v4-header">
         <button type="button" className="catalog-v333-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={21}/> : <Menu size={21}/>}</button>
         <a className="catalog-public-brand" href="/catalogo" onClick={(e) => { e.preventDefault(); goHome(); }} aria-label="Clomar Store, inicio">
           <img src={publicAssetUrl('/clomar-store-mark.webp')} alt="" />
           <span><strong>{store?.name || 'Clomar Store'}</strong><small>Todo lo que buscas, en un solo lugar</small></span>
         </a>
+        <form className="clomar-v4-header-search" role="search" aria-label="Buscar en Clomar Store"
+          onSubmit={e => {
+            e.preventDefault();
+            setActiveSection('catalog');
+            setMobileMenuOpen(false);
+            setPage(1);
+            window.setTimeout(() => scrollCatalogTo('catalog-products'), 70);
+          }}>
+          <Search size={19}/>
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setPage(1); }}
+            placeholder="¿Qué producto estás buscando?"
+            aria-label="¿Qué producto estás buscando?"
+          />
+          <button type="submit" aria-label="Buscar productos"><Search size={18}/></button>
+        </form>
         <nav className={`catalog-v329-nav catalog-v331-nav catalog-v333-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Navegación principal">
           <button type="button" className={activeSection === 'home' ? 'active' : ''} onClick={goHome}><Home size={17}/>Inicio</button>
           <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={goToAllProducts}><Grid2X2 size={17}/>Catálogo</button>
           <button type="button" onClick={goToCategories}><Layers size={17}/>Categorías</button>
           <button type="button" onClick={goToFeatured}><Sparkles size={17}/>Destacados</button>
+          <button type="button" onClick={() => {
+            setActiveSection('home');
+            setMobileMenuOpen(false);
+            window.setTimeout(() => scrollCatalogTo('clomar-home-promo'), 90);
+          }}><Sparkles size={17}/>Ofertas</button>
         </nav>
         <div className="catalog-public-header-actions">
           <button type="button" className="catalog-whatsapp-btn" onClick={openWhatsAppCatalog}><MessageCircle size={17}/><span>WhatsApp</span></button>
@@ -4856,7 +4878,7 @@ function PublicCatalogApp() {
           </div>
           <div className="clomar-home-category-grid">
             {homeCategories.map((value, index) => {
-              const categoryProduct = products.find(product => (product.category || 'General') === value);
+              const categoryProduct = products.find(product => (product.category || 'General') === value && product.image_url) || products.find(product => (product.category || 'General') === value);
               return <button type="button" key={value} className={`clomar-home-category-card clomar-home-category-card-${index + 1}`} onClick={() => chooseCatalogCategory(value)}>
                 <img src={categoryProduct?.image_url || APP_ICON} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
                 <span className="clomar-home-category-shade" />
@@ -4890,10 +4912,35 @@ function PublicCatalogApp() {
           </div> : <p className="clomar-home-empty">Pronto encontrarás productos destacados en esta sección.</p>}
         </section>
 
-        <section className="clomar-home-promo" aria-label="Descubre Clomar Store">
-          <div className="clomar-home-promo-icon"><ShoppingBag size={34}/></div>
-          <div><span>CLOMAR STORE · TODO EN UN SOLO LUGAR</span><h2>Encuentra algo que vaya contigo.</h2><p>Explora ropa, calzado y accesorios con atención personalizada.</p></div>
-          <button type="button" onClick={goToAllProducts}>Descubrir catálogo <ChevronRight size={18}/></button>
+        <section className="clomar-home-promo clomar-v4-flash" id="clomar-home-promo" aria-label="Ofertas flash y promociones">
+          <div className="clomar-v4-flash-burst"><span>OFERTAS<br/>FLASH</span></div>
+          <div className="clomar-v4-flash-copy">
+            <span>CLOMAR STORE · PROMOCIONES VIGENTES</span>
+            <h2>Ofertas especiales para renovar tu estilo.</h2>
+            <p>Consulta los descuentos disponibles, tallas y colores por WhatsApp.</p>
+          </div>
+          <div className="clomar-v4-flash-products" aria-label="Productos de la selección Clomar">
+            {homeFeaturedProducts.slice(0, 2).map((product, index) => <button
+              type="button"
+              key={product.id}
+              className={`clomar-v4-flash-product clomar-v4-flash-product-${index + 1}`}
+              onClick={() => selectProduct(product)}
+              aria-label={`Ver ${product.name}`}>
+              <img src={product.image_url || APP_ICON} alt="" loading="lazy"
+                onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+            </button>)}
+          </div>
+          <button type="button" className="clomar-v4-flash-cta"
+            onClick={() => window.open(
+              publicWhatsAppLink(
+                store?.whatsapp_number || store?.phone,
+                'Hola, deseo consultar las ofertas flash y los descuentos vigentes de Clomar Store.'
+              ),
+              '_blank',
+              'noopener,noreferrer'
+            )}>
+            Ver promociones <ChevronRight size={18}/>
+          </button>
           <div className="clomar-home-promo-orb" />
         </section>
       </>}

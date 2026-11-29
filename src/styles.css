@@ -8013,3 +8013,138 @@ body.clomar-public-catalog #root {
     gap: 5px !important;
   }
 }
+
+/* CLOMAR HOME V04.0 — INICIO COMERCIAL */
+.clomar-v4-shell .clomar-v4-header{
+  display:grid!important;grid-template-columns:minmax(220px,1fr) minmax(280px,440px) auto!important;
+  grid-template-rows:68px 46px!important;grid-template-areas:"brand search actions" "nav nav nav"!important;
+  align-items:center!important;justify-content:initial!important;gap:0 22px!important;
+  width:100%!important;max-width:none!important;min-height:0!important;height:auto!important;
+  margin:0!important;padding:0 clamp(18px,3.4vw,52px)!important;color:#fff!important;
+  background:linear-gradient(108deg,#06182f 0%,#0a2141 58%,#102d53 100%)!important;
+  border:0!important;border-bottom:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;
+  box-shadow:0 9px 25px rgba(5,17,35,.2)!important;z-index:45!important;
+}
+.clomar-v4-shell .clomar-v4-header .catalog-v333-menu-toggle{display:none!important}
+.clomar-v4-shell .clomar-v4-header .catalog-public-brand{grid-area:brand!important;justify-self:start!important;min-width:0!important;color:#fff!important;text-decoration:none!important}
+.clomar-v4-shell .clomar-v4-header .catalog-public-brand img{width:48px!important;height:48px!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.clomar-v4-shell .clomar-v4-header .catalog-public-brand strong{color:#fff!important;font-size:17px!important}
+.clomar-v4-shell .clomar-v4-header .catalog-public-brand small{color:#c8d5e7!important;font-size:9px!important}
+.clomar-v4-header-search{grid-area:search!important;display:flex!important;align-items:center!important;gap:9px!important;min-width:0!important;height:42px!important;padding:4px 5px 4px 14px!important;border:1px solid #e6ebf2!important;border-radius:999px!important;background:#fff!important;color:#64748b!important;box-shadow:0 6px 18px rgba(0,0,0,.12)!important}
+.clomar-v4-header-search>svg{flex:0 0 auto!important;color:#8794a5!important}
+.clomar-v4-header-search input{width:100%!important;min-width:0!important;height:100%!important;padding:0!important;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:#14243b!important;font-size:12px!important}
+.clomar-v4-header-search input::placeholder{color:#8a96a7!important}
+.clomar-v4-header-search>button{display:grid!important;place-items:center!important;flex:0 0 38px!important;width:38px!important;height:34px!important;padding:0!important;border:0!important;border-radius:999px!important;background:#f4c431!important;color:#102541!important}
+.clomar-v4-shell .clomar-v4-header .catalog-public-header-actions{grid-area:actions!important;display:flex!important;align-items:center!important;justify-self:end!important;gap:10px!important}
+.clomar-v4-shell .clomar-v4-header .catalog-whatsapp-btn{display:inline-flex!important;align-items:center!important;gap:7px!important;min-height:40px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;color:#fff!important;background:#16a34a!important;font-size:11px!important;font-weight:900!important}
+.clomar-v4-shell .clomar-v4-header .catalog-cart-btn{display:inline-flex!important;align-items:center!important;gap:8px!important;min-height:40px!important;padding:0 14px!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:999px!important;color:#fff!important;background:rgba(255,255,255,.1)!important;font-size:11px!important;font-weight:900!important}
+.clomar-v4-shell .clomar-v4-header .catalog-cart-btn b{display:grid!important;place-items:center!important;min-width:21px!important;height:21px!important;padding:0 5px!important;border-radius:50%!important;background:#e63249!important;color:#fff!important}
+.clomar-v4-shell .clomar-v4-header .catalog-v329-nav{grid-area:nav!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:46px!important;margin:0!important;padding:0!important;border-top:1px solid rgba(255,255,255,.12)!important;background:transparent!important;gap:clamp(12px,2.2vw,34px)!important}
+.clomar-v4-shell .clomar-v4-header .catalog-v329-nav button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:34px!important;padding:0 13px!important;border:0!important;border-radius:999px!important;color:#eaf1fb!important;background:transparent!important;font-size:11px!important;font-weight:850!important;white-space:nowrap!important;transition:background .18s ease,color .18s ease!important}
+.clomar-v4-shell .clomar-v4-header .catalog-v329-nav button.active,.clomar-v4-shell .clomar-v4-header .catalog-v329-nav button:hover{color:#10233f!important;background:#f7c943!important}
+.clomar-v4-shell .clomar-v4-header .catalog-v329-nav button svg{width:16px!important;height:16px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero{width:min(100%,1440px)!important;max-width:1440px!important;min-height:315px!important;margin:0 auto!important;padding:25px clamp(26px,4vw,52px)!important;grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr)!important;gap:20px!important;border-radius:0 0 22px 22px!important;background:radial-gradient(circle at 88% 80%,rgba(246,190,54,.18),transparent 25%),linear-gradient(112deg,#071a34 0%,#102a50 55%,#1b3c68 100%)!important;box-shadow:0 20px 42px rgba(9,29,55,.16)!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-eyebrow{margin-bottom:10px!important;padding:6px 10px!important;font-size:8px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1{max-width:620px!important;font-size:clamp(36px,4vw,55px)!important;line-height:.97!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy>p{max-width:520px!important;margin-top:11px!important;font-size:12px!important;line-height:1.5!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions{gap:9px!important;margin-top:15px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions button{min-height:41px!important;padding:0 15px!important;font-size:10px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-points{gap:12px!important;margin-top:14px!important;font-size:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-showcase{min-height:260px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-showcase-orbit-one{width:260px!important;height:260px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-showcase-orbit-two{width:180px!important;height:180px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-showcase-main-card{height:88%!important;padding:10px!important;border-radius:19px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-float-card{padding:6px!important;border-radius:15px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits{width:min(calc(100% - 56px),1360px)!important;min-height:62px!important;margin:-18px auto 15px!important;padding:5px 12px!important;gap:8px!important;border-radius:16px!important;box-shadow:0 10px 25px rgba(12,35,67,.09)!important;position:relative!important;z-index:5!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits article{min-height:49px!important;gap:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits article svg{width:24px!important;height:24px!important;color:#e6a51d!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits article b{font-size:10px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits article small{font-size:8px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured{width:min(calc(100% - 56px),1360px)!important;margin:0 auto 17px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head{margin-bottom:8px!important;gap:12px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head h2{font-size:clamp(20px,2vw,25px)!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head p{margin-top:3px!important;font-size:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head>button{min-height:32px!important;padding:0 11px!important;font-size:8px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-card{height:clamp(96px,9vw,126px)!important;border-radius:15px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-card>img{padding:0!important;object-fit:cover!important;mix-blend-mode:normal!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-copy{left:11px!important;right:10px!important;bottom:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-copy strong{font-size:13px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-card{border-radius:14px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-image{height:clamp(96px,9vw,126px)!important;padding:7px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-info{gap:4px!important;padding:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-info h3{min-height:28px!important;font-size:9px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-price strong{font-size:16px!important;color:#d92e45!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-price span{font-size:7px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-actions{gap:5px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-product-actions button{min-height:30px!important;font-size:7px!important}
+.clomar-v4-shell.catalog-v337-home-view .clomar-v4-flash{grid-template-columns:58px minmax(0,1fr) minmax(100px,170px) auto!important;align-items:center!important;gap:13px!important;width:min(calc(100% - 56px),1360px)!important;min-height:94px!important;margin:0 auto 24px!important;padding:13px 20px!important;border-radius:17px!important;background:linear-gradient(105deg,#071a34 0%,#102d53 62%,#173d69 100%)!important}
+.clomar-v4-flash-burst{display:grid!important;place-items:center!important;width:54px!important;height:54px!important;border:3px solid #ff7180!important;border-radius:50%!important;color:#fff!important;background:linear-gradient(145deg,#f23d55,#c91536)!important;box-shadow:0 7px 17px rgba(218,34,66,.3)!important;text-align:center!important;transform:rotate(-8deg)!important}
+.clomar-v4-flash-burst span{font-size:9px!important;font-weight:1000!important;line-height:1.05!important}
+.clomar-v4-flash-copy{min-width:0!important}
+.clomar-v4-flash-copy>span{color:#ffd66b!important;font-size:8px!important;font-weight:950!important;letter-spacing:.13em!important}
+.clomar-v4-flash-copy h2{margin:3px 0!important;color:#fff!important;font-size:clamp(17px,1.7vw,23px)!important;line-height:1.05!important}
+.clomar-v4-flash-copy p{margin:0!important;color:#d0dced!important;font-size:9px!important}
+.clomar-v4-flash-products{display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;min-width:0!important}
+.clomar-v4-flash-product{display:grid!important;place-items:center!important;width:68px!important;height:66px!important;padding:4px!important;overflow:hidden!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:12px!important;background:#fff!important;box-shadow:0 8px 17px rgba(0,0,0,.16)!important;transform:rotate(-5deg)!important}
+.clomar-v4-flash-product-2{transform:rotate(6deg) translateY(-4px)!important}
+.clomar-v4-flash-product img{width:100%!important;height:100%!important;object-fit:contain!important}
+.clomar-v4-flash-cta{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:40px!important;padding:0 15px!important;border:0!important;border-radius:999px!important;color:#fff!important;background:linear-gradient(110deg,#ef435b,#d52645)!important;box-shadow:0 8px 18px rgba(205,43,72,.24)!important;font-size:9px!important;font-weight:950!important;white-space:nowrap!important}
+.clomar-v4-flash-cta:hover{transform:translateY(-2px)!important}
+.clomar-v4-shell #clomar-home-promo{scroll-margin-top:135px!important}
+@media (min-width:901px) and (max-width:1199px){
+ .clomar-v4-shell .clomar-v4-header{grid-template-columns:minmax(190px,1fr) minmax(220px,340px) auto!important;padding:0 18px!important;gap:0 12px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero{min-height:290px!important;padding:22px 26px!important;grid-template-columns:minmax(0,1fr) minmax(300px,.85fr)!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-showcase{min-height:235px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured,.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits,.clomar-v4-shell.catalog-v337-home-view .clomar-v4-flash{width:calc(100% - 36px)!important}
+}
+@media (max-width:900px){
+ .clomar-v4-shell .clomar-v4-header{grid-template-columns:38px minmax(0,1fr) auto!important;grid-template-rows:55px 44px auto!important;grid-template-areas:"menu brand actions" "search search search" "nav nav nav"!important;gap:5px 8px!important;padding:5px 12px 0!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-v333-menu-toggle{display:grid!important;grid-area:menu!important;place-items:center!important;width:36px!important;height:36px!important;padding:0!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:11px!important;color:#fff!important;background:rgba(255,255,255,.08)!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-public-brand{grid-area:brand!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-public-brand img{width:38px!important;height:38px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-public-brand strong{font-size:13px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-public-brand small{font-size:8px!important}
+ .clomar-v4-header-search{grid-area:search!important;height:39px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-public-header-actions{grid-area:actions!important;gap:5px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-whatsapp-btn{display:none!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-cart-btn{min-height:35px!important;padding:0 9px!important;font-size:9px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-v329-nav{display:none!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-v329-nav.is-open{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;min-height:0!important;padding:7px 0 10px!important;gap:6px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-v329-nav button{flex:1 1 28%!important;min-height:33px!important;padding:0 8px!important;font-size:9px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero{width:calc(100% - 20px)!important;min-height:0!important;margin:10px auto 0!important;padding:20px 17px 10px!important;grid-template-columns:1fr!important;gap:3px!important;border-radius:19px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1{font-size:clamp(31px,7.4vw,46px)!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy>p{font-size:10px!important;line-height:1.5!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions{margin-top:12px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-showcase{min-height:205px!important;margin-top:3px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits,.clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured,.clomar-v4-shell.catalog-v337-home-view .clomar-v4-flash{width:calc(100% - 22px)!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin:9px auto 16px!important;padding:7px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits article{min-height:48px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured{margin-bottom:16px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-category-grid,.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-category-card{height:clamp(105px,25vw,145px)!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-product-image{height:clamp(105px,27vw,145px)!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-v4-flash{grid-template-columns:46px minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:9px!important;min-height:0!important;padding:13px!important}
+ .clomar-v4-flash-burst{grid-column:1!important;grid-row:1!important;width:43px!important;height:43px!important}
+ .clomar-v4-flash-burst span{font-size:7px!important}
+ .clomar-v4-flash-copy{grid-column:2!important;grid-row:1!important}
+ .clomar-v4-flash-copy>span{font-size:7px!important}
+ .clomar-v4-flash-copy h2{font-size:15px!important}
+ .clomar-v4-flash-copy p{font-size:8px!important}
+ .clomar-v4-flash-products{display:none!important}
+ .clomar-v4-flash-cta{grid-column:2!important;grid-row:2!important;justify-self:start!important;min-height:34px!important;font-size:8px!important}
+}
+@media (max-width:520px){
+ .clomar-v4-shell .clomar-v4-header{padding-left:9px!important;padding-right:9px!important}
+ .clomar-v4-shell .clomar-v4-header .catalog-cart-btn span{display:none!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head{align-items:flex-start!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-section-head>button{font-size:7px!important;padding:0 7px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-category-card{height:108px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-product-image{height:112px!important}
+ .clomar-v4-shell.catalog-v337-home-view .clomar-home-product-info h3{font-size:8px!important}
+}
+@media (prefers-reduced-motion:reduce){
+ .clomar-v4-shell .clomar-home-product-card,.clomar-v4-shell .clomar-home-showcase-main-card,.clomar-v4-shell .clomar-home-showcase-orbit-one{animation:none!important;transition:none!important}
+}
+/* FIN CLOMAR HOME V04.0 */
