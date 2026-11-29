@@ -1,34 +1,40 @@
-# Clomar Store Pro Free v01
+# Clomar Store V04.2
 
-Primera base de migración de Clomar Store desde Streamlit hacia una app más fluida con React + Vite + Supabase Free.
+Aplicación de tienda y punto de venta construida con React, Vite y Supabase.
 
-## Qué incluye
-- PWA real instalable.
-- Login con Supabase Auth.
-- POS rápido con búsqueda instantánea.
-- Carrito local fluido.
-- Registro de venta en Supabase.
-- Descuento automático de stock.
-- Productos e inventario básico.
-- Panel dueño compacto.
-- Reportes ligeros sin gráficos pesados.
+## Novedades V04.2
 
-## Pasos
-1. Crear proyecto en Supabase.
-2. Ejecutar `supabase/schema.sql` en SQL Editor.
-3. Crear usuario en Supabase Auth.
-4. Copiar `.env.example` a `.env`.
-5. Colocar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-6. Ejecutar:
+- Póster de Inicio con identidad visual Clomar Store, fotografía comercial y llamadas a la acción.
+- Encabezado de la tienda pública persistente durante el desplazamiento.
+- Categorías, destacados y promociones con diseño adaptable a laptop y móvil.
+- Descripciones POS y catálogo visibles en el editor de productos.
+- POS muestra la descripción operativa y permite buscar por ella.
+- Confirmación de actualización real al editar un producto en Supabase.
+
+## Instalación
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Despliegue gratis recomendado
-- Vercel Hobby o Cloudflare Pages.
-- Variables de entorno en el panel del hosting.
+Configura estas variables en `.env` local y en Vercel:
 
-## Importante
-Esta versión es fase 1: POS rápido y base Supabase. Streamlit puede quedarse como respaldo mientras se migra el resto.
+```env
+VITE_SUPABASE_URL=tu_url_de_supabase
+VITE_SUPABASE_ANON_KEY=tu_clave_anon
+```
+
+Ejecuta una vez en Supabase SQL Editor la migración:
+
+`supabase/update_v04_2_product_descriptions.sql`
+
+## Compilación
+
+```bash
+npm run build
+```
+
+Vite utiliza `src/main.jsx` y `src/styles.css`. Los archivos `main.jsx` y `styles.css` de la raíz se conservan sincronizados por compatibilidad con entregas anteriores.
+
+Consulta `LEEME_GITHUB.txt` y `CAMBIOS_V042.md` para instrucciones de despliegue y pruebas.

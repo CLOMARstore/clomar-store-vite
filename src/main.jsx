@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V04.1 · Inicio comercial con póster + edición de variantes';
+const APP_VERSION = 'V04.2 · Póster de marca premium + descripciones visibles en POS';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -1770,7 +1770,7 @@ function POS({ products, reloadProducts, customers, profile, store, onGoReceipts
       const order = new Map(recentIds.map((id, idx) => [id, idx]));
       base = base.filter(p => order.has(p.id)).sort((a,b) => order.get(a.id) - order.get(b.id));
     }
-    if (normalized) base = base.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''}`.toLowerCase().includes(normalized));
+    if (normalized) base = base.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''} ${p.description || ''} ${p.catalog_description || ''}`.toLowerCase().includes(normalized));
     if (!normalized && productView === 'Todos' && categoryFilter === 'Todas') base = base.slice(0, 24);
     return base.slice(0, 40);
   }, [activeProducts, normalized, productView, categoryFilter, favoriteIds, recentIds]);
@@ -2172,7 +2172,7 @@ function POS({ products, reloadProducts, customers, profile, store, onGoReceipts
             const favorite = favoriteIds.includes(product.id);
             return <button key={product.id} type="button" className={`product-row product-row-media premium-product-row ${cartItem ? 'product-in-cart' : ''}`} onClick={() => addProduct(product)} aria-label={`Agregar ${product.name} al carrito`}>
               <img className="product-thumb" src={productImageSrc(product)} alt={product.name} />
-              <div className="product-row-info"><div className="product-row-title"><strong>{product.name}</strong><span role="button" tabIndex="0" className={`favorite-toggle ${favorite ? 'active' : ''}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(product.id); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); toggleFavorite(product.id); } }} aria-label={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>{favorite ? '★' : '☆'}</span></div><small>{product.code || 'Sin código'} · {product.category || 'General'}{product.color ? ` · ${product.color}` : ''}{product.size ? ` · Talla ${product.size}` : ''}</small><div className="product-row-pills"><span className={`pos-stock-pill ${stockState}`}>{stockLabel}</span><span className={priceBadgeClass(productPriceStatus(product))}>{productPriceStatus(product)}</span>{cartItem && <em className="product-cart-badge">En carrito · {cartItem.qty}</em>}</div></div>
+              <div className="product-row-info"><div className="product-row-title"><strong>{product.name}</strong><span role="button" tabIndex="0" className={`favorite-toggle ${favorite ? 'active' : ''}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(product.id); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); toggleFavorite(product.id); } }} aria-label={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>{favorite ? '★' : '☆'}</span></div><small>{product.code || 'Sin código'} · {product.category || 'General'}{product.color ? ` · ${product.color}` : ''}{product.size ? ` · Talla ${product.size}` : ''}</small>{product.description && <small className="product-row-description">{product.description}</small>}<div className="product-row-pills"><span className={`pos-stock-pill ${stockState}`}>{stockLabel}</span><span className={priceBadgeClass(productPriceStatus(product))}>{productPriceStatus(product)}</span>{cartItem && <em className="product-cart-badge">En carrito · {cartItem.qty}</em>}</div></div>
               <div className="product-price-column"><b>{money(product.price)}</b><small>Agregar +</small></div>
             </button>;
           })}{!matches.length && <div className="pos-empty-products"><strong>{productView === 'Favoritos' ? 'Aún no tiene favoritos' : productView === 'Recientes' ? 'Aún no hay productos recientes' : 'No se encontraron productos'}</strong><span>{productView === 'Favoritos' ? 'Use la estrella de un producto para crear su acceso rápido.' : productView === 'Recientes' ? 'Los productos que agregue aparecerán aquí.' : 'Cambie el filtro o use otro término de búsqueda.'}</span></div>}</div>
@@ -2733,7 +2733,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     window.addEventListener('keydown', onKeyDown);
     return () => { document.body.classList.remove('clomar-modal-open'); window.removeEventListener('keydown', onKeyDown); };
   }, [formOpen]);
-  const filteredProducts = products.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const filteredProducts = products.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''} ${p.description || ''} ${p.catalog_description || ''}`.toLowerCase().includes(query.toLowerCase()));
   const PRODUCT_PAGE_SIZE = 18;
   const productPageCount = Math.max(1, Math.ceil(filteredProducts.length / PRODUCT_PAGE_SIZE));
   const safeProductPage = Math.min(productPage, productPageCount);
@@ -2858,8 +2858,9 @@ function Products({ products, reload, profile, categories = [], subcategories = 
       const storeId = profile?.store_id || DEFAULT_STORE_ID;
       const wasEditing = Boolean(editingProductId);
       if (wasEditing) {
-        const { error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', storeId);
+        const { data: updatedRows, error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', storeId).select('id');
         if (error) throw error;
+        if (!updatedRows?.length) throw new Error('No se confirmó la actualización del producto. Verifica que pertenezca a esta tienda y que tu usuario tenga permiso de edición.');
       } else {
         const { error } = await supabase.from('products').insert({
           ...payload,
@@ -2944,9 +2945,13 @@ function Products({ products, reload, profile, categories = [], subcategories = 
             <label>Stock inicial<input value={form.stock} inputMode="decimal" onChange={e=>setForm({...form,stock:e.target.value})} /></label>
             <label>Stock mínimo<input value={form.stock_min} inputMode="decimal" onChange={e=>setForm({...form,stock_min:e.target.value})} /></label>
           </div>
+          <section className="product-description-fields" aria-label="Descripciones del producto">
+            <div className="product-description-heading"><span className="eyebrow">Contenido del producto</span><strong>Descripciones visibles y editables</strong><small>La primera se utiliza en el POS y control interno; la segunda aparece en la ficha del catálogo público.</small></div>
+            <label>Descripción del producto para POS e inventario<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Ej.: Camisa de algodón, manga larga, corte regular. Detalles útiles para identificar el producto en el POS." rows={3} /></label>
+            <label>Descripción comercial para clientes<textarea value={form.catalog_description} onChange={e=>setForm({...form,catalog_description:e.target.value})} placeholder="Describe el producto para la tienda virtual: material, características, uso, cuidados u otros detalles confirmados." rows={3} /></label>
+          </section>
           <details className="product-advanced-section">
             <summary>Opciones avanzadas: catálogo, margen y notas</summary>
-          <label>Descripción interna<input value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Material, modelo y detalles internos" /></label>
           <section className="catalog-inline-config">
             <strong>Catálogo público</strong>
             <label className="check-row"><input type="checkbox" checked={Boolean(form.public_visible)} onChange={e=>setForm({...form,public_visible:e.target.checked})} /> Mostrar este producto en el catálogo</label>
@@ -2955,7 +2960,6 @@ function Products({ products, reload, profile, categories = [], subcategories = 
               <label>Orden de aparición<input value={form.catalog_position} inputMode="numeric" onChange={e=>setForm({...form,catalog_position:e.target.value})} placeholder="999" /></label>
             </div>
             <label className="check-row"><input type="checkbox" checked={Boolean(form.catalog_featured)} onChange={e=>setForm({...form,catalog_featured:e.target.checked})} /> Destacar en portada</label>
-            <label>Descripción para clientes<input value={form.catalog_description} onChange={e=>setForm({...form,catalog_description:e.target.value})} placeholder="Texto corto que verá el cliente" /></label>
           </section>
           <div className="form-split">
             <label>Estado del precio<select value={form.price_status} onChange={e=>setForm({...form,price_status:e.target.value})}>{PRICE_STATUS_OPTIONS.map(o=><option key={o}>{o}</option>)}</select></label>
@@ -2981,7 +2985,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
                   <strong>{p.name}</strong>
                   <small>{p.code || 'Sin código'} · {p.barcode || 'Sin barcode'} · {p.category || 'General'}{p.subcategory ? ` / ${p.subcategory}` : ''}</small>
                   <small>{p.brand || 'Sin marca'} · {p.size || 'Sin talla'} · {p.color || 'Sin color'}</small>
-                  <small><span className={priceBadgeClass(productPriceStatus(p))}>{productPriceStatus(p)}</span> · Ganancia {money(productProfit(p))} · Margen precio {productMarginPercent(p).toFixed(1)}%</small>{p.description && <small>{p.description}</small>}
+                  <small><span className={priceBadgeClass(productPriceStatus(p))}>{productPriceStatus(p)}</span> · Ganancia {money(productProfit(p))} · Margen precio {productMarginPercent(p).toFixed(1)}%</small>{p.description && <small className="product-list-description">POS: {p.description}</small>}{p.catalog_description && <small className="product-list-description">Web: {p.catalog_description}</small>}
                 </div>
                 <div className="product-card-actions">
                   <b>{money(p.price)}</b>
@@ -4898,7 +4902,7 @@ function PublicCatalogApp() {
       <header className="catalog-public-header catalog-v328-header catalog-v329-header catalog-v331-header catalog-v333-header clomar-v4-header">
         <button type="button" className="catalog-v333-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={21}/> : <Menu size={21}/>}</button>
         <a className="catalog-public-brand" href="/catalogo" onClick={(e) => { e.preventDefault(); goHome(); }} aria-label="Clomar Store, inicio">
-          <img src={publicAssetUrl('/clomar-store-mark.webp')} alt="" />
+          <img src={APP_ICON} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo-clomar-icon.png'; }} />
           <span><strong>{store?.name || 'Clomar Store'}</strong><small>Todo lo que buscas, en un solo lugar</small></span>
         </a>
         <form className="clomar-v4-header-search" role="search" aria-label="Buscar en Clomar Store"
@@ -4939,7 +4943,12 @@ function PublicCatalogApp() {
         <section className="clomar-home-hero clomar-home-hero-poster" aria-label="Bienvenida a Clomar Store">
           <div className="clomar-home-poster-image" aria-hidden="true" />
           <div className="clomar-home-hero-copy">
-            <span className="clomar-home-eyebrow"><Sparkles size={15}/> CLOMAR STORE · NUEVA TEMPORADA</span>
+            <div className="clomar-home-brand-lockup" aria-label="Clomar Store">
+              <span className="clomar-home-brand-bag"><ShoppingBag size={49} strokeWidth={1.7}/><b>C</b><Heart size={13} fill="currentColor"/></span>
+              <span className="clomar-home-brand-words"><strong>Clomar</strong><em>Store<span>♡</span></em></span>
+            </div>
+            <div className="clomar-home-brand-tagline">Todo lo que buscas, en un solo lugar</div>
+            <span className="clomar-home-eyebrow"><Sparkles size={15}/> NUEVA TEMPORADA · COLECCIÓN CLOMAR</span>
             <h1>TU ESTILO,<br/>TU PERSONALIDAD,<br/><em>TU TIENDA.</em></h1>
             <p>Ropa, calzado y accesorios con la mejor calidad, variedad y precio.</p>
             <div className="clomar-home-hero-actions">
@@ -4950,6 +4959,7 @@ function PublicCatalogApp() {
               <span><ShieldCheck size={15}/> Compra con confianza</span>
               <span><MessageCircle size={15}/> Atención por WhatsApp</span>
             </div>
+            <div className="clomar-home-hero-dots" aria-hidden="true"><i className="active"/><i/><i/></div>
           </div>
         </section>
 
@@ -5002,11 +5012,11 @@ function PublicCatalogApp() {
         </section>
 
         <section className="clomar-home-promo clomar-v4-flash" id="clomar-home-promo" aria-label="Ofertas flash y promociones">
-          <div className="clomar-v4-flash-burst"><span>OFERTAS<br/>FLASH</span></div>
+          <div className="clomar-v4-flash-burst"><span><small>HASTA</small><strong>30%</strong><small>DESCUENTO</small></span></div>
           <div className="clomar-v4-flash-copy">
-            <span>CLOMAR STORE · PROMOCIONES VIGENTES</span>
-            <h2>Ofertas especiales para renovar tu estilo.</h2>
-            <p>Consulta los descuentos disponibles, tallas y colores por WhatsApp.</p>
+            <span>CLOMAR STORE · OFERTAS DE TEMPORADA</span>
+            <h2>Promociones especiales para renovar tu estilo.</h2>
+            <p>Descuentos en productos seleccionados. Consulta precios, tallas y colores disponibles por WhatsApp.</p>
           </div>
           <div className="clomar-v4-flash-products" aria-label="Productos de la selección Clomar">
             {homeFeaturedProducts.slice(0, 2).map((product, index) => <button

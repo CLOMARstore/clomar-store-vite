@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { supabase, hasSupabaseConfig } from './supabaseClient';
 import * as XLSX from 'xlsx';
-import { LogOut, Menu, Search, ShoppingCart, X } from 'lucide-react';
+import { ArrowUp, Award, ChevronDown, ChevronLeft, ChevronRight, Footprints, Grid2X2, Headphones, Heart, Home, Layers, List, LogOut, Menu, MessageCircle, Search, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Truck, X } from 'lucide-react';
 import './styles.css';
 
 const money = (value) => `S/ ${Number(value || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V03.4.4-R3 · Editor visual de etiquetas + plantillas por rubro';
+const APP_VERSION = 'V04.2 · Póster de marca premium + descripciones visibles en POS';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -190,24 +190,40 @@ const productScanCode = (product) => String(product?.barcode || product?.code ||
 const CATALOG_WHATSAPP_FALLBACK = '51931709871';
 /*
   El QR debe apuntar a un dominio público estable, no a un preview temporal de Vercel.
-  Prioridad: URL guardada por el dueño > VITE_PUBLIC_CATALOG_URL > dominio actual.
-  Si no se configura una URL estable, el módulo muestra una advertencia antes de imprimir QR.
+  Prioridad: URL guardada por el dueño > VITE_PUBLIC_CATALOG_URL > dominio de producción seguro.
+  Las URLs temporales de despliegue de Vercel se descartan para evitar enlaces protegidos.
 */
 const CATALOG_URL_STORAGE_KEY = 'clomar_public_catalog_url';
 const normalizeCatalogBaseUrl = (value = '') => {
   const raw = String(value || '').trim().replace(/\/+$/, '');
   if (!raw) return '';
   const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return withProtocol.includes('#/catalogo') ? withProtocol : `${withProtocol}/#/catalogo`;
+  const clean = withProtocol.replace(/\/#\/catalogo.*$/i, '').replace(/\/catalogo\/?$/i, '').replace(/\/$/, '');
+  return `${clean}/catalogo`;
+};
+// Vercel genera URLs distintas para cada despliegue. No deben compartirse como
+// catálogo público porque Deployment Protection puede exigir inicio de sesión.
+const isDeploymentSpecificVercelUrl = (value = '') => {
+  try {
+    const host = new URL(/^https?:\/\//i.test(String(value)) ? String(value) : `https://${value}`).hostname.toLowerCase();
+    return host.endsWith('.vercel.app') && (/-[a-z0-9]{9}-[^.]+\.vercel\.app$/i.test(host) || /-git-[a-z0-9-]+-[^.]+\.vercel\.app$/i.test(host));
+  } catch (_) { return false; }
+};
+const safeCatalogBaseUrl = (value = '') => {
+  const normalized = normalizeCatalogBaseUrl(value);
+  return normalized && !isDeploymentSpecificVercelUrl(normalized) ? normalized : '';
 };
 const getSavedCatalogBaseUrl = () => {
-  try { return normalizeCatalogBaseUrl(localStorage.getItem(CATALOG_URL_STORAGE_KEY) || ''); } catch (_) { return ''; }
+  try { return safeCatalogBaseUrl(localStorage.getItem(CATALOG_URL_STORAGE_KEY) || ''); } catch (_) { return ''; }
 };
-const RUNTIME_CATALOG_FALLBACK = typeof window !== 'undefined' ? `${window.location.origin}/#/catalogo` : '';
-const CONFIGURED_CATALOG_URL = normalizeCatalogBaseUrl(String(import.meta.env.VITE_PUBLIC_CATALOG_URL || '').trim());
-const catalogBaseUrl = (override = '') => normalizeCatalogBaseUrl(override) || getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL || normalizeCatalogBaseUrl(RUNTIME_CATALOG_FALLBACK);
-const hasStableCatalogUrl = (value = '') => Boolean(normalizeCatalogBaseUrl(value) || getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL);
-const catalogProductUrl = (product, override = '') => `${catalogBaseUrl(override)}?product=${encodeURIComponent(String(product?.id || ''))}`;
+const RUNTIME_CATALOG_FALLBACK = typeof window !== 'undefined' && !isDeploymentSpecificVercelUrl(window.location.origin) ? `${window.location.origin}/catalogo` : '';
+const CONFIGURED_CATALOG_URL = safeCatalogBaseUrl(String(import.meta.env.VITE_PUBLIC_CATALOG_URL || '').trim());
+const catalogBaseUrl = (override = '') => safeCatalogBaseUrl(override) || getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL || safeCatalogBaseUrl(RUNTIME_CATALOG_FALLBACK);
+const hasStableCatalogUrl = (value = '') => Boolean(catalogBaseUrl(value));
+const catalogProductUrl = (product, override = '') => {
+  const base = catalogBaseUrl(override);
+  return base ? `${base}?product=${encodeURIComponent(String(product?.id || ''))}` : '';
+};
 const catalogAvailabilityLabel = (value) => ({ 'Disponible': 'Disponible', 'Últimas unidades': 'Últimas unidades', 'Agotado': 'Agotado' }[value] || 'Disponible');
 const normalizeWhatsappNumber = (value) => {
   let digits = String(value || '').replace(/\D/g, '');
@@ -240,6 +256,7 @@ const LABEL_LAYOUTS = {
   a4_vertical_2x3: { key: 'a4_vertical_2x3', label: 'A4 vertical premium · 2 columnas × 3 filas', paper: 'a4', columns: 2, rows: 3, width: 90, height: 84, gapX: 6, gapY: 4, density: 'vertical-large' },
   a4_vertical_3x4: { key: 'a4_vertical_3x4', label: 'A4 vertical retail · 3 columnas × 4 filas', paper: 'a4', columns: 3, rows: 4, width: 58, height: 63, gapX: 4, gapY: 3, density: 'vertical-medium' },
   a4_vertical_4x4: { key: 'a4_vertical_4x4', label: 'A4 vertical compacto · 4 columnas × 4 filas', paper: 'a4', columns: 4, rows: 4, width: 43, height: 63, gapX: 2, gapY: 3, density: 'vertical-compact' },
+  a4_vertical_5x4: { key: 'a4_vertical_5x4', label: 'A4 vertical fino · 5 columnas × 4 filas', paper: 'a4', columns: 5, rows: 4, width: 33, height: 63, gapX: 2, gapY: 3, density: 'vertical-mini' },
   a4_vertical_3x3: { key: 'a4_vertical_3x3', label: 'A4 vertical largo · 3 columnas × 3 filas', paper: 'a4', columns: 3, rows: 3, width: 52, height: 80, gapX: 5, gapY: 5, density: 'vertical' },
   roll_1col: { key: 'roll_1col', label: 'Rollo térmico · 1 columna', paper: 'roll', columns: 1, rows: 1, width: 60, height: 40, gapX: 0, gapY: 2, density: 'commercial' },
 };
@@ -248,6 +265,7 @@ const LABEL_TEMPLATE_INFO = {
   compact: { label: 'Control / almacén', help: 'Para reposición, caja o artículos pequeños. Prioriza código de barras.' },
   showcase: { label: 'Góndola / exhibición', help: 'Para mostrador. Precio grande y QR para que el cliente vea la ficha pública.' },
   minimal: { label: 'Solo tienda + precio + códigos', help: 'Etiqueta minimalista: muestra solo la tienda, precio, QR catálogo y código de barras.' },
+  brand_codes: { label: 'Solo tienda + QR + barras', help: 'Etiqueta vertical fina: solo marca de la tienda, QR catálogo y código de barras.' },
 };
 const LABEL_USE_INFO = {
   auto: { label: 'Automático por rubro', help: 'Detecta ropa, calzado, hogar o accesorio y adapta los campos.' },
@@ -272,7 +290,9 @@ const LABEL_VISUAL_PRESETS = {
   gondola_qr: { label: 'Góndola QR premium', help: 'Precio y QR grandes para cliente; sin barras POS.', labelUse: 'gondola', orientation: 'horizontal', composition: 'qr', mode: 'qr', labelTemplate: 'showcase', sheetLayout: 'a4_2x6', priceEmphasis: 'max', qrEmphasis: 'max', verticalDensity: 'compact' },
   almacen_barra: { label: 'Almacén operativo', help: 'Compacta, código escrito y barras grandes para control.', labelUse: 'inventory', orientation: 'horizontal', composition: 'barcode', mode: 'barcode', labelTemplate: 'compact', sheetLayout: 'a4_4x8', priceEmphasis: 'normal', qrEmphasis: 'small', verticalDensity: 'compact' },
   vertical_4x4_compacta: { label: 'Vertical 4 por fila', help: 'Formato vertical compacto con 4 etiquetas por fila.', labelUse: 'apparel', orientation: 'vertical', composition: 'classic', mode: 'barcode', labelTemplate: 'commercial', sheetLayout: 'a4_vertical_4x4', priceEmphasis: 'max', qrEmphasis: 'small', verticalDensity: 'compact' },
-  precio_qr_barras: { label: 'Solo tienda + precio + QR + barras', help: 'Etiqueta minimalista con marca, precio protagonista, QR catálogo y código de barras.', labelUse: 'gondola', orientation: 'vertical', composition: 'price', mode: 'both', labelTemplate: 'minimal', sheetLayout: 'a4_vertical_4x4', priceEmphasis: 'max', qrEmphasis: 'large', verticalDensity: 'compact' },
+  precio_qr_barras: { label: 'Solo tienda + precio + QR + barras', help: 'Etiqueta minimalista con marca, precio protagonista, QR catálogo y código de barras.', labelUse: 'gondola', orientation: 'vertical', composition: 'price', mode: 'both', labelTemplate: 'minimal', sheetLayout: 'a4_vertical_4x4', priceEmphasis: 'max', qrEmphasis: 'large', verticalDensity: 'compact', showPrice: true, showLogo: true, showCodeText: true },
+  tienda_qr_barras_vertical: { label: 'Solo tienda + QR + barras', help: 'Para productos donde solo desea una etiqueta vertical fina con la tienda y los códigos.', labelUse: 'inventory', orientation: 'vertical', composition: 'barcode', mode: 'both', labelTemplate: 'brand_codes', sheetLayout: 'a4_vertical_4x4', priceEmphasis: 'normal', qrEmphasis: 'large', verticalDensity: 'compact', showPrice: false, showLogo: true, showCodeText: true },
+  vertical_5x4_fina: { label: 'Vertical fina 5 por fila', help: 'Etiqueta vertical delgada con 5 etiquetas por fila para productos pequeños.', labelUse: 'inventory', orientation: 'vertical', composition: 'barcode', mode: 'both', labelTemplate: 'brand_codes', sheetLayout: 'a4_vertical_5x4', priceEmphasis: 'normal', qrEmphasis: 'balanced', verticalDensity: 'compact', showPrice: false, showLogo: true, showCodeText: false },
 };
 const labelText = (value = '') => normalizeText(value);
 const inferredLabelProfile = (product = {}) => {
@@ -289,7 +309,7 @@ const resolveLabelOrientation = (orientation = 'auto', profile = 'general') => {
   if (orientation !== 'auto') return orientation;
   return profile === 'apparel' ? 'vertical' : 'horizontal';
 };
-const VERTICAL_LABEL_LAYOUTS = ['a4_vertical_2x3', 'a4_vertical_3x4', 'a4_vertical_3x3', 'a4_vertical_4x4'];
+const VERTICAL_LABEL_LAYOUTS = ['a4_vertical_2x3', 'a4_vertical_3x4', 'a4_vertical_3x3', 'a4_vertical_4x4', 'a4_vertical_5x4'];
 const resolveAdaptiveLayout = (layoutKey = 'a4_3x7', orientation = 'auto', labelUse = 'auto') => {
   const preferredProfile = labelUse === 'auto' ? 'general' : labelUse;
   const resolvedOrientation = resolveLabelOrientation(orientation, preferredProfile);
@@ -370,7 +390,7 @@ const buildLabelsPrintHTML = ({
   const pages = splitEvery(items, perPage);
   const logo = publicAssetUrl(store?.logo_url || APP_ICON);
   const storeName = store?.name || 'Clomar Store';
-  const selectedTemplate = ['commercial', 'compact', 'showcase', 'minimal'].includes(labelTemplate) ? labelTemplate : 'commercial';
+  const selectedTemplate = ['commercial', 'compact', 'showcase', 'minimal', 'brand_codes'].includes(labelTemplate) ? labelTemplate : 'commercial';
   const styleClass = labelStyle === 'small' ? 'style-compact' : labelStyle === 'large' ? 'style-detailed' : 'style-standard';
   const compactTitle = (value, max = 56) => {
     const raw = String(value || 'Producto').replace(/\s+/g, ' ').trim();
@@ -403,10 +423,12 @@ const buildLabelsPrintHTML = ({
     const qrBlock = hasQr ? `<div class="qr-wrap"><img class="qr" src="${labelPrintEsc(qrUrl(catalogQrValue(product, catalogUrl)))}" alt="QR catálogo ${labelPrintEsc(code)}"/><small>${qrCaption}</small></div>` : '';
     const barcodeBlock = hasBarcode ? `<div class="barcode-wrap">${barcodeSvgMarkup(code, 46)}${showCodeText ? `<div class="code-text">${labelPrintEsc(code)}</div>` : ''}</div>` : '';
     const meta = `<div class="meta">${labelPrintEsc(variant)}</div>`;
-    const minimalMarkup = effectiveTemplate === 'minimal'
+    const mainMarkup = effectiveTemplate === 'minimal'
       ? `${logoBlock}${priceBlock}<div class="codes ${hasQr && hasBarcode ? 'codes-both' : ''}">${qrBlock}${barcodeBlock}</div>`
-      : `${logoBlock}<div class="label-title"><div class="name ${titleClass}">${labelPrintEsc(visibleTitle)}</div>${meta}</div>${priceBlock}<div class="codes ${hasQr && hasBarcode ? 'codes-both' : ''}">${qrBlock}${barcodeBlock}</div>`;
-    return `<article class="label template-${effectiveTemplate} profile-${profile} orientation-${effectiveOrientation} composition-${effectiveComposition} ${styleClass} density-${layout.density} mode-${effectiveMode} ${titleClass} price-${priceEmphasis} qr-${qrEmphasis} vertical-${verticalDensity} preset-${visualPreset}">${minimalMarkup}</article>`;
+      : effectiveTemplate === 'brand_codes'
+        ? `${logoBlock}<div class="codes ${hasQr && hasBarcode ? 'codes-both' : ''}">${qrBlock}${barcodeBlock}</div>`
+        : `${logoBlock}<div class="label-title"><div class="name ${titleClass}">${labelPrintEsc(visibleTitle)}</div>${meta}</div>${priceBlock}<div class="codes ${hasQr && hasBarcode ? 'codes-both' : ''}">${qrBlock}${barcodeBlock}</div>`;
+    return `<article class="label template-${effectiveTemplate} profile-${profile} orientation-${effectiveOrientation} composition-${effectiveComposition} ${styleClass} density-${layout.density} mode-${effectiveMode} ${titleClass} price-${priceEmphasis} qr-${qrEmphasis} vertical-${verticalDensity} preset-${visualPreset}">${mainMarkup}</article>`;
   };
 
   const pagesMarkup = pages.map((pageItems, pageIndex) => {
@@ -429,7 +451,7 @@ const buildLabelsPrintHTML = ({
   .brand{min-height:3.4mm;display:flex;align-items:center;justify-content:center;gap:1mm;color:var(--navy);font-size:7.2px;font-weight:900;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand img{width:3.3mm;height:3.3mm;object-fit:contain;flex:0 0 auto}.label-title{height:7.1mm;overflow:hidden;display:block}.name{display:block;height:5.3mm;max-height:5.3mm;overflow:hidden;word-break:break-word;font-size:9.7px;line-height:1.06;font-weight:950;color:#05070b}.name.name-medium{font-size:9.15px;line-height:1.03}.name.name-long{font-size:8.45px;line-height:1.01;letter-spacing:-.012em}.meta{height:1.35mm;font-size:6.2px;line-height:1.05;font-weight:700;letter-spacing:.025em;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .price{min-height:6mm;display:flex;align-items:center;justify-content:center;gap:1.3mm;padding:.85mm 1.3mm;border-radius:1.25mm;background:var(--navy);color:#fff}.price span{font-size:5.4px;font-weight:900;letter-spacing:.09em}.price strong{font-size:12.3px;line-height:1;font-weight:950}.price.pending{background:#fff3e0;color:#9a3412;font-size:6.2px;letter-spacing:.035em}
   .codes{height:12mm;display:flex;align-items:center;justify-content:center;gap:1.55mm;min-width:0}.codes-both{justify-content:space-between}.qr-wrap{display:grid;grid-template-columns:11.4mm;grid-template-rows:11.4mm auto;place-items:center;gap:.2mm}.qr{width:11.4mm;height:11.4mm;object-fit:contain}.qr-wrap small{font-size:4.7px;line-height:1;color:#64748b;white-space:nowrap}.barcode-wrap{display:grid;grid-template-rows:9.6mm auto;align-items:center;justify-items:center;min-width:0;flex:1}.barcode-svg{width:100%;height:9.6mm;display:block;fill:#000;background:#fff}.codes-both .barcode-wrap{width:calc(var(--label-w) - 21.5mm)}.code-text{margin-top:.35mm;font-size:5.8px;line-height:1;font-weight:850;letter-spacing:.065em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827}
-  .template-showcase .price{background:#0f172a;border-radius:1.6mm;min-height:7.2mm}.template-showcase .price strong{font-size:15px}.template-showcase .name{font-size:10.6px}.template-minimal{padding:1.25mm 1.25mm 1.1mm;grid-template-rows:3.2mm 8.4mm 13.2mm;gap:.55mm;align-content:center}.template-minimal .brand{min-height:3.2mm;font-size:6.35px;justify-content:center}.template-minimal .brand img{width:2.8mm;height:2.8mm}.template-minimal .price{min-height:8.4mm;border-radius:1.7mm;padding:.8mm 1mm}.template-minimal .price span{font-size:4.7px}.template-minimal .price strong{font-size:14.6px}.template-minimal .codes{height:13.2mm;gap:1mm}.template-minimal .qr-wrap{grid-template-columns:10.4mm;grid-template-rows:10.4mm auto}.template-minimal .qr{width:10.4mm;height:10.4mm}.template-minimal .qr-wrap small{font-size:4.4px;font-weight:800;line-height:1.02}.template-minimal .barcode-wrap{grid-template-rows:8.3mm auto}.template-minimal .barcode-svg{height:8.3mm}.template-minimal .code-text{font-size:4.7px}.template-minimal .codes-both .barcode-wrap{width:auto;flex:1}.template-minimal.orientation-vertical{padding:1.8mm 1.8mm 1.5mm;grid-template-rows:4mm 15mm 25mm;gap:.55mm;border-radius:2.8mm}.template-minimal.orientation-vertical .brand{min-height:4mm;font-size:7.1px}.template-minimal.orientation-vertical .brand img{width:3.4mm;height:3.4mm}.template-minimal.orientation-vertical .price{min-height:15mm;padding:1.05mm 1.1mm}.template-minimal.orientation-vertical .price span{font-size:5.8px}.template-minimal.orientation-vertical .price strong{font-size:22px}.template-minimal.orientation-vertical.price-max .price strong{font-size:25px!important}.template-minimal.orientation-vertical .codes{height:25mm}.template-minimal.orientation-vertical.mode-both .qr-wrap{grid-template-columns:14.5mm;grid-template-rows:14.5mm auto}.template-minimal.orientation-vertical.mode-both .qr{width:14.5mm;height:14.5mm}.template-minimal.orientation-vertical.mode-both .barcode-wrap{grid-template-rows:13.6mm auto}.template-minimal.orientation-vertical.mode-both .barcode-svg{height:13.6mm}.template-compact{padding:1.15mm 1.2mm;grid-template-rows:2.7mm 5.3mm 4.8mm 8.6mm;gap:.3mm}.template-compact .brand{font-size:6.1px;min-height:2.7mm}.template-compact .brand img{width:2.7mm;height:2.7mm}.template-compact .label-title{height:5.3mm}.template-compact .name{height:4.1mm;max-height:4.1mm;font-size:7.3px}.template-compact .meta{height:1.1mm;font-size:5.3px}.template-compact .price{min-height:4.8mm;padding:.5mm 1mm}.template-compact .price strong{font-size:9.5px}.template-compact .price span{font-size:4.5px}.template-compact .codes{height:8.6mm;gap:1mm}.template-compact .qr-wrap{grid-template-columns:8.3mm;grid-template-rows:8.3mm auto}.template-compact .qr{width:8.3mm;height:8.3mm}.template-compact .qr-wrap small{display:none}.template-compact .barcode-wrap{grid-template-rows:7.3mm auto}.template-compact .barcode-svg{height:7.3mm}.template-compact .code-text{font-size:4.8px}.template-compact .codes-both .barcode-wrap{width:calc(var(--label-w) - 15mm)}
+  .template-showcase .price{background:#0f172a;border-radius:1.6mm;min-height:7.2mm}.template-showcase .price strong{font-size:15px}.template-showcase .name{font-size:10.6px}.template-minimal{padding:1.25mm 1.25mm 1.1mm;grid-template-rows:3.2mm 8.4mm 13.2mm;gap:.55mm;align-content:center}.template-minimal .brand{min-height:3.2mm;font-size:6.35px;justify-content:center}.template-minimal .brand img{width:2.8mm;height:2.8mm}.template-minimal .price{min-height:8.4mm;border-radius:1.7mm;padding:.8mm 1mm}.template-minimal .price span{font-size:4.7px}.template-minimal .price strong{font-size:14.6px}.template-minimal .codes{height:13.2mm;gap:1mm}.template-minimal .qr-wrap{grid-template-columns:10.4mm;grid-template-rows:10.4mm auto}.template-minimal .qr{width:10.4mm;height:10.4mm}.template-minimal .qr-wrap small{font-size:4.4px;font-weight:800;line-height:1.02}.template-minimal .barcode-wrap{grid-template-rows:8.3mm auto}.template-minimal .barcode-svg{height:8.3mm}.template-minimal .code-text{font-size:4.7px}.template-minimal .codes-both .barcode-wrap{width:auto;flex:1}.template-minimal.orientation-vertical{padding:1.8mm 1.8mm 1.5mm;grid-template-rows:4mm 15mm 25mm;gap:.55mm;border-radius:2.8mm}.template-minimal.orientation-vertical .brand{min-height:4mm;font-size:7.1px}.template-minimal.orientation-vertical .brand img{width:3.4mm;height:3.4mm}.template-minimal.orientation-vertical .price{min-height:15mm;padding:1.05mm 1.1mm}.template-minimal.orientation-vertical .price span{font-size:5.8px}.template-minimal.orientation-vertical .price strong{font-size:22px}.template-minimal.orientation-vertical.price-max .price strong{font-size:25px!important}.template-minimal.orientation-vertical .codes{height:25mm}.template-minimal.orientation-vertical.mode-both .qr-wrap{grid-template-columns:14.5mm;grid-template-rows:14.5mm auto}.template-minimal.orientation-vertical.mode-both .qr{width:14.5mm;height:14.5mm}.template-minimal.orientation-vertical.mode-both .barcode-wrap{grid-template-rows:13.6mm auto}.template-minimal.orientation-vertical.mode-both .barcode-svg{height:13.6mm}.template-brand_codes{padding:1.15mm 1.15mm 1mm;grid-template-rows:3.1mm 12.6mm;gap:.55mm;align-content:center}.template-brand_codes .brand{min-height:3.1mm;font-size:6.15px;justify-content:center}.template-brand_codes .brand img{width:2.7mm;height:2.7mm}.template-brand_codes .codes{height:12.6mm;gap:.9mm;align-items:center}.template-brand_codes .qr-wrap{grid-template-columns:9.8mm;grid-template-rows:9.8mm auto}.template-brand_codes .qr{width:9.8mm;height:9.8mm}.template-brand_codes .qr-wrap small{display:none}.template-brand_codes .barcode-wrap{grid-template-rows:8.1mm auto}.template-brand_codes .barcode-svg{height:8.1mm}.template-brand_codes .code-text{font-size:4.6px}.template-brand_codes .codes-both .barcode-wrap{width:auto;flex:1}.template-brand_codes.orientation-vertical{padding:1.55mm 1.55mm 1.3mm;grid-template-rows:3.8mm 24.8mm;gap:.55mm;border-radius:2.5mm}.template-brand_codes.orientation-vertical .brand{min-height:3.8mm;font-size:6.75px}.template-brand_codes.orientation-vertical .brand img{width:3.15mm;height:3.15mm}.template-brand_codes.orientation-vertical .codes{height:24.8mm;align-items:center}.template-brand_codes.orientation-vertical.mode-both .qr-wrap{grid-template-columns:14.2mm;grid-template-rows:14.2mm auto}.template-brand_codes.orientation-vertical.mode-both .qr{width:14.2mm;height:14.2mm}.template-brand_codes.orientation-vertical.mode-both .barcode-wrap{grid-template-rows:12.9mm auto}.template-brand_codes.orientation-vertical.mode-both .barcode-svg{height:12.9mm}.template-brand_codes.orientation-vertical.mode-qr .qr-wrap{grid-template-columns:23mm;grid-template-rows:23mm auto}.template-brand_codes.orientation-vertical.mode-qr .qr{width:23mm;height:23mm}.template-compact{padding:1.15mm 1.2mm;grid-template-rows:2.7mm 5.3mm 4.8mm 8.6mm;gap:.3mm}.template-compact .brand{font-size:6.1px;min-height:2.7mm}.template-compact .brand img{width:2.7mm;height:2.7mm}.template-compact .label-title{height:5.3mm}.template-compact .name{height:4.1mm;max-height:4.1mm;font-size:7.3px}.template-compact .meta{height:1.1mm;font-size:5.3px}.template-compact .price{min-height:4.8mm;padding:.5mm 1mm}.template-compact .price strong{font-size:9.5px}.template-compact .price span{font-size:4.5px}.template-compact .codes{height:8.6mm;gap:1mm}.template-compact .qr-wrap{grid-template-columns:8.3mm;grid-template-rows:8.3mm auto}.template-compact .qr{width:8.3mm;height:8.3mm}.template-compact .qr-wrap small{display:none}.template-compact .barcode-wrap{grid-template-rows:7.3mm auto}.template-compact .barcode-svg{height:7.3mm}.template-compact .code-text{font-size:4.8px}.template-compact .codes-both .barcode-wrap{width:calc(var(--label-w) - 15mm)}
   /* Impresión estable: evita que Chrome o Adobe PDF colapsen el título cuando la etiqueta es pequeña. */
   .density-compact.template-commercial{padding:1.25mm 1.25mm 1.05mm;grid-template-rows:2.85mm 6.25mm 5.2mm 10.35mm;gap:.28mm;align-content:space-between}.density-compact.template-commercial .brand{min-height:2.85mm;font-size:6.1px}.density-compact.template-commercial .brand img{width:2.55mm;height:2.55mm}.density-compact.template-commercial .label-title{height:6.25mm;display:block;overflow:hidden}.density-compact.template-commercial .name{display:block;min-height:4.85mm;max-height:4.85mm;overflow:hidden;word-break:break-word;font-size:7.15px;line-height:1.01;font-weight:950;letter-spacing:-.008em}.density-compact.template-commercial .name.name-medium{font-size:6.82px;line-height:1.005}.density-compact.template-commercial .name.name-long{font-size:6.32px;line-height:1;letter-spacing:-.015em}.density-compact.template-commercial .meta{height:1.1mm;font-size:4.75px;line-height:1.02}.density-compact.template-commercial .price{min-height:5.2mm;padding:.52mm .85mm;border-radius:1.35mm;box-shadow:inset 0 -.18mm 0 rgba(255,255,255,.1)}.density-compact.template-commercial .price span{font-size:4.15px;letter-spacing:.09em}.density-compact.template-commercial .price strong{font-size:9.55px;line-height:1}.density-compact.template-commercial .codes{height:10.35mm;gap:.92mm}.density-compact.template-commercial .qr-wrap{grid-template-columns:9mm;grid-template-rows:9mm auto}.density-compact.template-commercial .qr{width:9mm;height:9mm}.density-compact.template-commercial .qr-wrap small{display:none}.density-compact.template-commercial .barcode-wrap{grid-template-rows:7.25mm auto}.density-compact.template-commercial .barcode-svg{height:7.25mm}.density-compact.template-commercial .code-text{font-size:4.4px}.density-compact.template-commercial .codes-both .barcode-wrap{width:calc(var(--label-w) - 15mm)}
   /* V03.4.1-R4 — Arquitectura de impresión por formato y plantilla.
@@ -536,7 +558,7 @@ const buildLabelsPrintHTML = ({
   .density-vertical-medium.orientation-vertical.mode-both .qr{width:14.7mm;height:14.7mm}
   .density-vertical-medium.orientation-vertical.mode-both .barcode-wrap{grid-template-rows:13.5mm auto}
   .density-vertical-medium.orientation-vertical.mode-both .barcode-svg{height:13.5mm}
-  .density-vertical-compact.orientation-vertical{padding:1.7mm 1.7mm 1.45mm;grid-template-rows:3.65mm 10.4mm 13.4mm 24.2mm;gap:.38mm;border-radius:2.45mm;align-content:start}.density-vertical-compact.orientation-vertical .brand{min-height:3.65mm;font-size:6.55px}.density-vertical-compact.orientation-vertical .brand img{width:3mm;height:3mm}.density-vertical-compact.orientation-vertical .label-title{height:10.4mm}.density-vertical-compact.orientation-vertical .name{height:7.95mm;max-height:7.95mm;font-size:9.55px;line-height:1.02}.density-vertical-compact.orientation-vertical .name.name-medium{font-size:9px}.density-vertical-compact.orientation-vertical .name.name-long{font-size:8.2px}.density-vertical-compact.orientation-vertical .meta{height:1.95mm;font-size:5.8px}.density-vertical-compact.orientation-vertical .price{min-height:13.4mm;border-radius:1.9mm;padding:1mm 1.05mm}.density-vertical-compact.orientation-vertical .price strong{font-size:20.2px}.density-vertical-compact.orientation-vertical.price-max .price strong{font-size:22.8px!important}.density-vertical-compact.orientation-vertical .price span{font-size:5.2px}.density-vertical-compact.orientation-vertical .codes{height:24.2mm;align-items:center}.density-vertical-compact.orientation-vertical.mode-barcode .barcode-wrap{grid-template-rows:16.8mm auto}.density-vertical-compact.orientation-vertical.mode-barcode .barcode-svg{height:16.8mm}.density-vertical-compact.orientation-vertical.mode-both .qr-wrap{grid-template-columns:13.5mm;grid-template-rows:13.5mm auto}.density-vertical-compact.orientation-vertical.mode-both .qr{width:13.5mm;height:13.5mm}.density-vertical-compact.orientation-vertical.mode-both .barcode-wrap{width:calc(var(--label-w) - 18.2mm);grid-template-rows:12.6mm auto}.density-vertical-compact.orientation-vertical.mode-both .barcode-svg{height:12.6mm}.density-vertical-compact.orientation-vertical.mode-qr .qr-wrap{grid-template-columns:23mm;grid-template-rows:23mm auto}.density-vertical-compact.orientation-vertical.mode-qr .qr{width:23mm;height:23mm}.density-vertical-compact.orientation-vertical.mode-qr .qr-wrap small{font-size:5.5px;font-weight:800}
+  .density-vertical-compact.orientation-vertical{padding:1.7mm 1.7mm 1.45mm;grid-template-rows:3.65mm 10.4mm 13.4mm 24.2mm;gap:.38mm;border-radius:2.45mm;align-content:start}.density-vertical-compact.orientation-vertical .brand{min-height:3.65mm;font-size:6.55px}.density-vertical-compact.orientation-vertical .brand img{width:3mm;height:3mm}.density-vertical-compact.orientation-vertical .label-title{height:10.4mm}.density-vertical-compact.orientation-vertical .name{height:7.95mm;max-height:7.95mm;font-size:9.55px;line-height:1.02}.density-vertical-compact.orientation-vertical .name.name-medium{font-size:9px}.density-vertical-compact.orientation-vertical .name.name-long{font-size:8.2px}.density-vertical-compact.orientation-vertical .meta{height:1.95mm;font-size:5.8px}.density-vertical-compact.orientation-vertical .price{min-height:13.4mm;border-radius:1.9mm;padding:1mm 1.05mm}.density-vertical-compact.orientation-vertical .price strong{font-size:20.2px}.density-vertical-compact.orientation-vertical.price-max .price strong{font-size:22.8px!important}.density-vertical-compact.orientation-vertical .price span{font-size:5.2px}.density-vertical-compact.orientation-vertical .codes{height:24.2mm;align-items:center}.density-vertical-compact.orientation-vertical.mode-barcode .barcode-wrap{grid-template-rows:16.8mm auto}.density-vertical-compact.orientation-vertical.mode-barcode .barcode-svg{height:16.8mm}.density-vertical-compact.orientation-vertical.mode-both .qr-wrap{grid-template-columns:13.5mm;grid-template-rows:13.5mm auto}.density-vertical-compact.orientation-vertical.mode-both .qr{width:13.5mm;height:13.5mm}.density-vertical-compact.orientation-vertical.mode-both .barcode-wrap{width:calc(var(--label-w) - 18.2mm);grid-template-rows:12.6mm auto}.density-vertical-compact.orientation-vertical.mode-both .barcode-svg{height:12.6mm}.density-vertical-compact.orientation-vertical.mode-qr .qr-wrap{grid-template-columns:23mm;grid-template-rows:23mm auto}.density-vertical-compact.orientation-vertical.mode-qr .qr{width:23mm;height:23mm}.density-vertical-compact.orientation-vertical.mode-qr .qr-wrap small{font-size:5.5px;font-weight:800}.density-vertical-mini.orientation-vertical{padding:1.45mm 1.25mm 1.2mm;grid-template-rows:3.4mm 9.2mm 12.6mm 23.4mm;gap:.34mm;border-radius:2.2mm;align-content:start}.density-vertical-mini.orientation-vertical .brand{min-height:3.4mm;font-size:5.95px}.density-vertical-mini.orientation-vertical .brand img{width:2.75mm;height:2.75mm}.density-vertical-mini.orientation-vertical .label-title{height:9.2mm}.density-vertical-mini.orientation-vertical .name{height:7.1mm;max-height:7.1mm;font-size:8.45px;line-height:1.01}.density-vertical-mini.orientation-vertical .name.name-medium{font-size:8px}.density-vertical-mini.orientation-vertical .name.name-long{font-size:7.35px}.density-vertical-mini.orientation-vertical .meta{height:1.75mm;font-size:5.15px}.density-vertical-mini.orientation-vertical .price{min-height:12.6mm;border-radius:1.7mm;padding:.9mm .9mm}.density-vertical-mini.orientation-vertical .price strong{font-size:17.2px}.density-vertical-mini.orientation-vertical.price-max .price strong{font-size:19.8px!important}.density-vertical-mini.orientation-vertical .price span{font-size:4.8px}.density-vertical-mini.orientation-vertical .codes{height:23.4mm;align-items:center}.density-vertical-mini.orientation-vertical.mode-barcode .barcode-wrap{grid-template-rows:15.5mm auto}.density-vertical-mini.orientation-vertical.mode-barcode .barcode-svg{height:15.5mm}.density-vertical-mini.orientation-vertical.mode-both .qr-wrap{grid-template-columns:12mm;grid-template-rows:12mm auto}.density-vertical-mini.orientation-vertical.mode-both .qr{width:12mm;height:12mm}.density-vertical-mini.orientation-vertical.mode-both .barcode-wrap{width:calc(var(--label-w) - 16.4mm);grid-template-rows:11.4mm auto}.density-vertical-mini.orientation-vertical.mode-both .barcode-svg{height:11.4mm}.density-vertical-mini.orientation-vertical.mode-qr .qr-wrap{grid-template-columns:20mm;grid-template-rows:20mm auto}.density-vertical-mini.orientation-vertical.mode-qr .qr{width:20mm;height:20mm}.density-vertical-mini.orientation-vertical.mode-qr .qr-wrap small{font-size:5px;font-weight:800}.template-brand_codes.density-vertical-mini.orientation-vertical{grid-template-rows:3.45mm 23.6mm!important;padding:1.35mm 1.15mm 1.1mm!important}.template-brand_codes.density-vertical-mini.orientation-vertical .codes{height:23.6mm!important}.template-brand_codes.density-vertical-mini.orientation-vertical.mode-both .qr-wrap{grid-template-columns:11.6mm!important;grid-template-rows:11.6mm auto!important}.template-brand_codes.density-vertical-mini.orientation-vertical.mode-both .qr{width:11.6mm!important;height:11.6mm!important}.template-brand_codes.density-vertical-mini.orientation-vertical.mode-both .barcode-wrap{grid-template-rows:11mm auto!important}.template-brand_codes.density-vertical-mini.orientation-vertical.mode-both .barcode-svg{height:11mm!important}
   .density-vertical-large.orientation-vertical{
     padding:2.75mm 2.95mm 2.35mm;
     grid-template-rows:5.1mm 18.6mm 18.7mm 32.4mm;
@@ -1748,7 +1770,7 @@ function POS({ products, reloadProducts, customers, profile, store, onGoReceipts
       const order = new Map(recentIds.map((id, idx) => [id, idx]));
       base = base.filter(p => order.has(p.id)).sort((a,b) => order.get(a.id) - order.get(b.id));
     }
-    if (normalized) base = base.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''}`.toLowerCase().includes(normalized));
+    if (normalized) base = base.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''} ${p.description || ''} ${p.catalog_description || ''}`.toLowerCase().includes(normalized));
     if (!normalized && productView === 'Todos' && categoryFilter === 'Todas') base = base.slice(0, 24);
     return base.slice(0, 40);
   }, [activeProducts, normalized, productView, categoryFilter, favoriteIds, recentIds]);
@@ -2150,7 +2172,7 @@ function POS({ products, reloadProducts, customers, profile, store, onGoReceipts
             const favorite = favoriteIds.includes(product.id);
             return <button key={product.id} type="button" className={`product-row product-row-media premium-product-row ${cartItem ? 'product-in-cart' : ''}`} onClick={() => addProduct(product)} aria-label={`Agregar ${product.name} al carrito`}>
               <img className="product-thumb" src={productImageSrc(product)} alt={product.name} />
-              <div className="product-row-info"><div className="product-row-title"><strong>{product.name}</strong><span role="button" tabIndex="0" className={`favorite-toggle ${favorite ? 'active' : ''}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(product.id); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); toggleFavorite(product.id); } }} aria-label={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>{favorite ? '★' : '☆'}</span></div><small>{product.code || 'Sin código'} · {product.category || 'General'}{product.color ? ` · ${product.color}` : ''}{product.size ? ` · Talla ${product.size}` : ''}</small><div className="product-row-pills"><span className={`pos-stock-pill ${stockState}`}>{stockLabel}</span><span className={priceBadgeClass(productPriceStatus(product))}>{productPriceStatus(product)}</span>{cartItem && <em className="product-cart-badge">En carrito · {cartItem.qty}</em>}</div></div>
+              <div className="product-row-info"><div className="product-row-title"><strong>{product.name}</strong><span role="button" tabIndex="0" className={`favorite-toggle ${favorite ? 'active' : ''}`} onClick={(event) => { event.stopPropagation(); toggleFavorite(product.id); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); toggleFavorite(product.id); } }} aria-label={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>{favorite ? '★' : '☆'}</span></div><small>{product.code || 'Sin código'} · {product.category || 'General'}{product.color ? ` · ${product.color}` : ''}{product.size ? ` · Talla ${product.size}` : ''}</small>{product.description && <small className="product-row-description">{product.description}</small>}<div className="product-row-pills"><span className={`pos-stock-pill ${stockState}`}>{stockLabel}</span><span className={priceBadgeClass(productPriceStatus(product))}>{productPriceStatus(product)}</span>{cartItem && <em className="product-cart-badge">En carrito · {cartItem.qty}</em>}</div></div>
               <div className="product-price-column"><b>{money(product.price)}</b><small>Agregar +</small></div>
             </button>;
           })}{!matches.length && <div className="pos-empty-products"><strong>{productView === 'Favoritos' ? 'Aún no tiene favoritos' : productView === 'Recientes' ? 'Aún no hay productos recientes' : 'No se encontraron productos'}</strong><span>{productView === 'Favoritos' ? 'Use la estrella de un producto para crear su acceso rápido.' : productView === 'Recientes' ? 'Los productos que agregue aparecerán aquí.' : 'Cambie el filtro o use otro término de búsqueda.'}</span></div>}</div>
@@ -2642,13 +2664,66 @@ function CategoryDetailSheet({ category, subcategories = [], productCountFor, on
   );
 }
 
+function splitVariantValues(value) {
+  return Array.from(new Set(String(value || '').split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean)));
+}
+
+function VariantChipsInput({ label, value, onChange, suggestions = [], placeholder = 'Escribe una opción y presiona Enter' }) {
+  const [draft, setDraft] = useState('');
+  const values = splitVariantValues(value);
+  function addValues(raw = draft) {
+    const additions = splitVariantValues(raw);
+    if (!additions.length) return;
+    const next = [...values];
+    additions.forEach(item => {
+      if (!next.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase())) next.push(item);
+    });
+    onChange(next.join(', '));
+    setDraft('');
+  }
+  function toggleSuggestion(item) {
+    const exists = values.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase());
+    const next = exists
+      ? values.filter(current => current.toLocaleLowerCase() !== item.toLocaleLowerCase())
+      : [...values, item];
+    onChange(next.join(', '));
+  }
+  function removeValue(index) {
+    onChange(values.filter((_, currentIndex) => currentIndex !== index).join(', '));
+  }
+  return (
+    <section className="variant-editor">
+      <div className="variant-editor-heading"><strong>{label}</strong><small>Selecciona sugerencias o agrega tus propias opciones.</small></div>
+      <div className="variant-chip-list">
+        {values.map((item, index) => <span className="variant-chip" key={`${item}-${index}`}>
+          {item}<button type="button" onClick={() => removeValue(index)} aria-label={`Quitar ${item}`}>×</button>
+        </span>)}
+        {!values.length && <span className="variant-empty">Aún no hay opciones agregadas.</span>}
+      </div>
+      <div className="variant-entry-row">
+        <input value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addValues(); }
+        }} placeholder={placeholder} />
+        <button type="button" onClick={() => addValues()}>Agregar</button>
+      </div>
+      {suggestions.length > 0 && <div className="variant-suggestions" aria-label={`Sugerencias de ${label.toLowerCase()}`}>
+        {suggestions.map(item => {
+          const active = values.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase());
+          return <button type="button" key={item} className={active ? 'active' : ''} onClick={() => toggleSuggestion(item)} aria-pressed={active}>{item}</button>;
+        })}
+      </div>}
+    </section>
+  );
+}
+
 function Products({ products, reload, profile, categories = [], subcategories = [], reloadCategories }) {
-  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
+  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', image_path:'', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
   const [form, setForm] = useState(emptyForm);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState('');
   const [query, setQuery] = useState('');
   const [productPage, setProductPage] = useState(1);
   useEffect(() => {
@@ -2658,13 +2733,57 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     window.addEventListener('keydown', onKeyDown);
     return () => { document.body.classList.remove('clomar-modal-open'); window.removeEventListener('keydown', onKeyDown); };
   }, [formOpen]);
-  const filteredProducts = products.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const filteredProducts = products.filter(p => `${p.code} ${p.barcode || ''} ${p.name} ${p.category || ''} ${p.subcategory || ''} ${p.brand || ''} ${p.color || ''} ${p.size || ''} ${p.description || ''} ${p.catalog_description || ''}`.toLowerCase().includes(query.toLowerCase()));
   const PRODUCT_PAGE_SIZE = 18;
   const productPageCount = Math.max(1, Math.ceil(filteredProducts.length / PRODUCT_PAGE_SIZE));
   const safeProductPage = Math.min(productPage, productPageCount);
   const visibleProducts = filteredProducts.slice((safeProductPage - 1) * PRODUCT_PAGE_SIZE, safeProductPage * PRODUCT_PAGE_SIZE);
   useEffect(() => { setProductPage(1); }, [query]);
   const selectedSubcategories = subcategories.filter(c => c.parent_id === form.category_id);
+  function openNewProductForm() {
+    setEditingProductId('');
+    setForm(emptyForm);
+    setImageFile(null);
+    setPreviewUrl('');
+    setFormOpen(true);
+  }
+  function editProduct(product) {
+    const matchedCategory = categories.find(category => category.id === product.category_id || category.name === product.category);
+    const matchedSubcategory = subcategories.find(subcategory => subcategory.id === product.subcategory_id || subcategory.name === product.subcategory);
+    setEditingProductId(product.id);
+    setForm({
+      ...emptyForm,
+      code: String(product.code || ''),
+      barcode: String(product.barcode || ''),
+      name: String(product.name || ''),
+      category_id: product.category_id || matchedCategory?.id || '',
+      subcategory_id: product.subcategory_id || matchedSubcategory?.id || '',
+      category: String(product.category || matchedCategory?.name || ''),
+      subcategory: String(product.subcategory || matchedSubcategory?.name || ''),
+      brand: String(product.brand || ''),
+      size: String(product.size || ''),
+      color: String(product.color || ''),
+      description: String(product.description || ''),
+      price: String(product.price ?? ''),
+      cost: String(product.cost ?? ''),
+      stock: String(product.stock ?? 0),
+      stock_min: String(product.stock_min ?? 2),
+      image_url: String(product.image_url || ''),
+      image_path: String(product.image_path || ''),
+      price_status: product.price_status || 'Pendiente',
+      margin_target: String(product.margin_target ?? 50),
+      min_price: String(product.min_price ?? 0),
+      price_notes: String(product.price_notes || ''),
+      public_visible: Boolean(product.public_visible),
+      catalog_status: product.catalog_status || (product.public_visible ? 'Publicado' : 'Borrador'),
+      catalog_featured: Boolean(product.catalog_featured),
+      catalog_description: String(product.catalog_description || ''),
+      catalog_position: String(product.catalog_position ?? 999),
+    });
+    setImageFile(null);
+    setPreviewUrl(product.image_url || '');
+    setFormOpen(true);
+  }
   function setCategoryById(categoryId) {
     const cat = categories.find(c => c.id === categoryId);
     setForm({ ...form, category_id: categoryId, category: cat?.name || '', subcategory_id: '', subcategory: '' });
@@ -2685,7 +2804,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
   }, [imageFile, form.image_url]);
 
   async function uploadProductImage() {
-    if (!imageFile) return { image_url: form.image_url || '', image_path: '' };
+    if (!imageFile) return { image_url: form.image_url || '', image_path: form.image_path || '' };
     const storeId = profile?.store_id || DEFAULT_STORE_ID;
     const filePath = `${storeId}/${Date.now()}-${cleanFileName(imageFile.name)}`;
     const { error: uploadError } = await supabase.storage
@@ -2733,20 +2852,31 @@ function Products({ products, reload, profile, categories = [], subcategories = 
         price_updated_by: profile?.id || null,
         stock: asNum(form.stock),
         stock_min: asNum(form.stock_min),
-        status: 'Activo',
-        active: true,
         image_url: imageData.image_url,
         image_path: imageData.image_path,
-        store_id: profile?.store_id || DEFAULT_STORE_ID,
-        created_by: profile?.id || null,
       };
-      const { error } = await supabase.from('products').insert(payload);
-      if (error) throw error;
+      const storeId = profile?.store_id || DEFAULT_STORE_ID;
+      const wasEditing = Boolean(editingProductId);
+      if (wasEditing) {
+        const { data: updatedRows, error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', storeId).select('id');
+        if (error) throw error;
+        if (!updatedRows?.length) throw new Error('No se confirmó la actualización del producto. Verifica que pertenezca a esta tienda y que tu usuario tenga permiso de edición.');
+      } else {
+        const { error } = await supabase.from('products').insert({
+          ...payload,
+          status: 'Activo',
+          active: true,
+          store_id: storeId,
+          created_by: profile?.id || null,
+        });
+        if (error) throw error;
+      }
       setForm(emptyForm);
+      setEditingProductId('');
       setImageFile(null);
       setPreviewUrl('');
-      reload();
-      alert('Producto guardado correctamente.');
+      await reload?.();
+      alert(wasEditing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.');
       setFormOpen(false);
     } catch (error) {
       alert(error.message || 'No se pudo guardar el producto.');
@@ -2765,15 +2895,15 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     <div className="page products-page">
       <div className="hero compact-hero"><h1>📦 Productos con imágenes</h1><p>Crea artículos visuales con marca, talla, color, código de barras y foto.</p></div>
       <div className="mobile-page-actions">
-        <button type="button" className="primary-btn" onClick={() => setFormOpen(true)}>+ Nuevo producto</button>
+        <button type="button" className="primary-btn" onClick={openNewProductForm}>+ Nuevo producto</button>
         <span>{filteredProducts.length} producto(s)</span>
       </div>
       <div className="two-col product-admin-layout">
-        {formOpen && <div className="product-modal-backdrop" role="dialog" aria-modal="true" aria-label="Nuevo producto" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}>
+        {formOpen && <div className="product-modal-backdrop" role="dialog" aria-modal="true" aria-label={editingProductId ? 'Editar producto' : 'Nuevo producto'} onMouseDown={(event) => { if (event.target === event.currentTarget) { setFormOpen(false); setEditingProductId(''); } }}>
         <form className="card form-grid product-form-sheet form-open" onSubmit={save} onMouseDown={(event) => event.stopPropagation()}>
           <header className="product-modal-head">
-            <div><span className="eyebrow">Registro de catálogo e inventario</span><h3>Nuevo producto</h3><p>Complete lo esencial primero. Las opciones avanzadas quedan al final.</p></div>
-            <button className="product-modal-close" type="button" aria-label="Cerrar ventana de nuevo producto" title="Cerrar" onClick={() => setFormOpen(false)}>×</button>
+            <div><span className="eyebrow">Registro de catálogo e inventario</span><h3>{editingProductId ? 'Editar producto' : 'Nuevo producto'}</h3><p>Actualiza los datos comerciales, el stock y las variantes disponibles.</p></div>
+            <button className="product-modal-close" type="button" aria-label={editingProductId ? 'Cerrar edición de producto' : 'Cerrar ventana de nuevo producto'} title="Cerrar" onClick={() => { setFormOpen(false); setEditingProductId(''); }}>×</button>
           </header>
           <div className="image-uploader">
             <div className="image-preview-box">
@@ -2781,7 +2911,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
               <small>{previewUrl ? 'Vista previa de imagen' : 'Sin imagen cargada'}</small>
             </div>
             <label>Subir imagen del producto<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImageFile(e.target.files?.[0] || null)} /></label>
-            <label>O pegar URL pública de imagen<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value}); }} placeholder="https://..." /></label>
+            <label>O pegar URL pública de imagen<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value,image_path:''}); }} placeholder="https://..." /></label>
           </div>
           <div className="form-split">
             <label>Código interno<input value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="0004" /></label>
@@ -2803,9 +2933,9 @@ function Products({ products, reload, profile, categories = [], subcategories = 
             </label>
           </div>
           <label>Marca<input value={form.brand} onChange={e=>setForm({...form,brand:e.target.value})} placeholder="Marca" /></label>
-          <div className="form-split">
-            <label>Talla<input value={form.size} onChange={e=>setForm({...form,size:e.target.value})} placeholder="S, M, L, 38, 40" /></label>
-            <label>Color<input value={form.color} onChange={e=>setForm({...form,color:e.target.value})} placeholder="Negro, rosa, azul" /></label>
+          <div className="variant-editor-grid">
+            <VariantChipsInput label="Tallas disponibles" value={form.size} onChange={value=>setForm(current=>({...current,size:value}))} suggestions={['XS','S','M','L','XL','XXL','36','37','38','39','40','41','42','43','44','45']} placeholder="Ej.: 46, 2 años, Única" />
+            <VariantChipsInput label="Colores disponibles" value={form.color} onChange={value=>setForm(current=>({...current,color:value}))} suggestions={['Negro','Blanco','Azul','Rojo','Gris','Beige','Rosado','Verde','Marrón']} placeholder="Ej.: Azul marino, Humo, Multicolor" />
           </div>
           <div className="form-split product-core-price-row">
             <label>Precio de venta<input value={form.price} inputMode="decimal" onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" /></label>
@@ -2815,9 +2945,13 @@ function Products({ products, reload, profile, categories = [], subcategories = 
             <label>Stock inicial<input value={form.stock} inputMode="decimal" onChange={e=>setForm({...form,stock:e.target.value})} /></label>
             <label>Stock mínimo<input value={form.stock_min} inputMode="decimal" onChange={e=>setForm({...form,stock_min:e.target.value})} /></label>
           </div>
+          <section className="product-description-fields" aria-label="Descripciones del producto">
+            <div className="product-description-heading"><span className="eyebrow">Contenido del producto</span><strong>Descripciones visibles y editables</strong><small>La primera se utiliza en el POS y control interno; la segunda aparece en la ficha del catálogo público.</small></div>
+            <label>Descripción del producto para POS e inventario<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Ej.: Camisa de algodón, manga larga, corte regular. Detalles útiles para identificar el producto en el POS." rows={3} /></label>
+            <label>Descripción comercial para clientes<textarea value={form.catalog_description} onChange={e=>setForm({...form,catalog_description:e.target.value})} placeholder="Describe el producto para la tienda virtual: material, características, uso, cuidados u otros detalles confirmados." rows={3} /></label>
+          </section>
           <details className="product-advanced-section">
             <summary>Opciones avanzadas: catálogo, margen y notas</summary>
-          <label>Descripción interna<input value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Material, modelo y detalles internos" /></label>
           <section className="catalog-inline-config">
             <strong>Catálogo público</strong>
             <label className="check-row"><input type="checkbox" checked={Boolean(form.public_visible)} onChange={e=>setForm({...form,public_visible:e.target.checked})} /> Mostrar este producto en el catálogo</label>
@@ -2826,7 +2960,6 @@ function Products({ products, reload, profile, categories = [], subcategories = 
               <label>Orden de aparición<input value={form.catalog_position} inputMode="numeric" onChange={e=>setForm({...form,catalog_position:e.target.value})} placeholder="999" /></label>
             </div>
             <label className="check-row"><input type="checkbox" checked={Boolean(form.catalog_featured)} onChange={e=>setForm({...form,catalog_featured:e.target.checked})} /> Destacar en portada</label>
-            <label>Descripción para clientes<input value={form.catalog_description} onChange={e=>setForm({...form,catalog_description:e.target.value})} placeholder="Texto corto que verá el cliente" /></label>
           </section>
           <div className="form-split">
             <label>Estado del precio<select value={form.price_status} onChange={e=>setForm({...form,price_status:e.target.value})}>{PRICE_STATUS_OPTIONS.map(o=><option key={o}>{o}</option>)}</select></label>
@@ -2838,7 +2971,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
           </div>
           <label>Nota de precio<input value={form.price_notes} onChange={e=>setForm({...form,price_notes:e.target.value})} placeholder="Ej.: falta confirmar precio real con proveedor" /></label>
           </details>
-          <footer className="product-modal-actions"><button type="button" className="secondary-btn" onClick={() => setFormOpen(false)}>Cancelar</button><button className="primary-btn" disabled={saving}>{saving ? 'Guardando...' : 'Guardar producto'}</button></footer>
+          <footer className="product-modal-actions"><button type="button" className="secondary-btn" onClick={() => { setFormOpen(false); setEditingProductId(''); }}>Cancelar</button><button className="primary-btn" disabled={saving}>{saving ? 'Guardando...' : editingProductId ? 'Guardar cambios' : 'Guardar producto'}</button></footer>
         </form>
         </div>}
         <section className="card compact-card product-list-panel">
@@ -2852,11 +2985,12 @@ function Products({ products, reload, profile, categories = [], subcategories = 
                   <strong>{p.name}</strong>
                   <small>{p.code || 'Sin código'} · {p.barcode || 'Sin barcode'} · {p.category || 'General'}{p.subcategory ? ` / ${p.subcategory}` : ''}</small>
                   <small>{p.brand || 'Sin marca'} · {p.size || 'Sin talla'} · {p.color || 'Sin color'}</small>
-                  <small><span className={priceBadgeClass(productPriceStatus(p))}>{productPriceStatus(p)}</span> · Ganancia {money(productProfit(p))} · Margen precio {productMarginPercent(p).toFixed(1)}%</small>{p.description && <small>{p.description}</small>}
+                  <small><span className={priceBadgeClass(productPriceStatus(p))}>{productPriceStatus(p)}</span> · Ganancia {money(productProfit(p))} · Margen precio {productMarginPercent(p).toFixed(1)}%</small>{p.description && <small className="product-list-description">POS: {p.description}</small>}{p.catalog_description && <small className="product-list-description">Web: {p.catalog_description}</small>}
                 </div>
                 <div className="product-card-actions">
                   <b>{money(p.price)}</b>
                   <small>Stock {asNum(p.stock)}</small>
+                  <button type="button" className="secondary-btn edit-product-btn" onClick={()=>editProduct(p)}>Editar producto</button>
                   <button type="button" className="secondary-btn" onClick={()=>deactivateProduct(p)}>Desactivar</button>
                 </div>
               </div>
@@ -3851,7 +3985,7 @@ function LabelsAdmin({ products = [], categories = [], subcategories = [], store
   const [defaultQty, setDefaultQty] = useState(1);
   const [selected, setSelected] = useState(new Set());
   const [quantities, setQuantities] = useState({});
-  const [catalogUrlInput, setCatalogUrlInput] = useState(() => getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL || '');
+  const [catalogUrlInput, setCatalogUrlInput] = useState(() => getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL || RUNTIME_CATALOG_FALLBACK || '');
   const [catalogNotice, setCatalogNotice] = useState('');
 
   const activeProducts = useMemo(() => products.filter(p => p.active !== false && p.status !== 'Inactivo'), [products]);
@@ -3878,7 +4012,7 @@ function LabelsAdmin({ products = [], categories = [], subcategories = [], store
   const effectiveSheetLayout = resolveAdaptiveLayout(sheetLayout, activeOrientation, layoutProfile);
   const effectiveLayout = LABEL_LAYOUTS[effectiveSheetLayout] || LABEL_LAYOUTS.a4_3x7;
   const sheetInfo = effectiveLayout.label || 'A4 · 3 columnas × 7 filas';
-  const stableCatalogUrl = normalizeCatalogBaseUrl(catalogUrlInput);
+  const stableCatalogUrl = safeCatalogBaseUrl(catalogUrlInput);
   const requiresQr = basePrintable.some(product => { const profile = resolveLabelProfile(product, labelUse); const resolvedComposition = resolveLabelComposition(composition, profile, activeOrientation, effectiveLayout); const baseMode = resolveLabelCodeMode(mode, profile, effectiveLayout); const effectiveMode = resolveCompositionCodeMode(baseMode, resolvedComposition, profile, effectiveLayout); return effectiveMode === 'qr' || effectiveMode === 'both'; });
 
   function applyVisualPreset(key) {
@@ -3894,6 +4028,9 @@ function LabelsAdmin({ products = [], categories = [], subcategories = [], store
     setPriceEmphasis(preset.priceEmphasis);
     setQrEmphasis(preset.qrEmphasis);
     setVerticalDensity(preset.verticalDensity);
+    if (typeof preset.showPrice === 'boolean') setShowPrice(preset.showPrice);
+    if (typeof preset.showLogo === 'boolean') setShowLogo(preset.showLogo);
+    if (typeof preset.showCodeText === 'boolean') setShowCodeText(preset.showCodeText);
   }
   function toggleProduct(id) { setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; }); }
   function selectFiltered() { setSelected(new Set(filtered.map(p => p.id))); }
@@ -3902,9 +4039,11 @@ function LabelsAdmin({ products = [], categories = [], subcategories = [], store
   function applyQtyToFiltered() { const qty = Math.max(1, Math.min(500, Number(defaultQty || 1))); const next = { ...quantities }; filtered.forEach(p => { next[p.id] = qty; }); setQuantities(next); }
   function applyStockQtyToFiltered() { const next = { ...quantities }; filtered.forEach(p => { next[p.id] = Math.max(1, Math.min(500, Number(p.stock || 1))); }); setQuantities(next); }
   function saveCatalogUrl() {
-    if (!stableCatalogUrl) return setCatalogNotice('Ingrese la URL pública real del catálogo antes de imprimir QR.');
-    try { localStorage.setItem(CATALOG_URL_STORAGE_KEY, stableCatalogUrl); } catch (_) {}
-    setCatalogUrlInput(stableCatalogUrl);
+    const normalized = normalizeCatalogBaseUrl(catalogUrlInput);
+    if (!normalized) return setCatalogNotice('Ingrese la URL pública real del catálogo antes de imprimir QR.');
+    if (isDeploymentSpecificVercelUrl(normalized)) return setCatalogNotice('No use una URL temporal de despliegue. Configure el dominio de producción de Vercel.');
+    try { localStorage.setItem(CATALOG_URL_STORAGE_KEY, normalized); } catch (_) {}
+    setCatalogUrlInput(normalized);
     setCatalogNotice('Enlace público guardado. Los próximos QR usarán este dominio.');
   }
   function testCatalogUrl() {
@@ -3928,7 +4067,7 @@ function LabelsAdmin({ products = [], categories = [], subcategories = [], store
     <section className="card labels-v342-catalog-url"><div><span className="eyebrow">Enlace público obligatorio para QR</span><h2>Dominio de catálogo para clientes</h2><p>El QR no debe usar una URL temporal ni una vista privada de Vercel. Pegue aquí el enlace público que abre el catálogo sin iniciar sesión.</p></div><div className="labels-v342-url-controls"><input value={catalogUrlInput} onChange={e=>{ setCatalogUrlInput(e.target.value); setCatalogNotice(''); }} placeholder="Ej.: https://mitienda.com/#/catalogo" /><button type="button" className="secondary-btn" onClick={saveCatalogUrl}>Guardar enlace</button><button type="button" className="primary-btn" onClick={testCatalogUrl}>Abrir prueba</button></div>{catalogNotice && <small className={stableCatalogUrl ? 'labels-v342-ok' : 'labels-v342-warn'}>{catalogNotice}</small>}<small className="labels-v342-help">Use siempre la URL de producción. Si al abrir la prueba aparece inicio de sesión de Vercel, debe quitar la protección del dominio público antes de imprimir etiquetas con QR.</small></section>
     <div className="labels-pro-layout">
       <section className="card labels-pro-filter"><h2>Productos</h2><label>Buscar producto<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nombre, código, barcode, marca o color" /></label><div className="form-split"><label>Categoría<select value={categoryId} onChange={e=>{ setCategoryId(e.target.value); setSubcategoryId('all'); }}><option value="all">Todas</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Subcategoría<select value={subcategoryId} onChange={e=>setSubcategoryId(e.target.value)}><option value="all">Todas</option>{visibleSubcategories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div><div className="labels-pro-stats"><Kpi label="Filtrados" value={filtered.length} helper="productos" /><Kpi label="Seleccionados" value={chosen.length || filtered.length} helper={chosen.length ? 'manual' : 'por filtro'} /><Kpi label="Etiquetas" value={printableItems.length} helper="a imprimir" /></div><div className="button-row"><button className="secondary-btn" onClick={selectFiltered}>Seleccionar filtrados</button><button className="secondary-btn" onClick={clearSelection}>Limpiar selección</button></div></section>
-      <section className="card labels-pro-design labels-v342-design"><h2>Rubro, finalidad y diseño</h2><div className="labels-v344-preset-grid">{Object.entries(LABEL_VISUAL_PRESETS).map(([key, preset])=><button type="button" key={key} onClick={()=>applyVisualPreset(key)} className={`labels-v344-preset ${visualPreset===key?'active':''}`}><strong>{preset.label}</strong><small>{preset.help}</small></button>)}</div><div className="labels-v342-use-grid">{Object.entries(LABEL_USE_INFO).map(([key, info])=><button type="button" key={key} onClick={()=>setLabelUse(key)} className={`labels-v342-use-option ${labelUse===key?'active':''}`}><strong>{info.label}</strong><small>{info.help}</small></button>)}</div><div className="label-template-grid">{Object.entries(LABEL_TEMPLATE_INFO).map(([key, info])=><button type="button" key={key} onClick={()=>setLabelTemplate(key)} className={`label-template-option ${labelTemplate===key?'active':''}`}><strong>{info.label}</strong><small>{info.help}</small></button>)}</div><div className="labels-v343-adaptive-grid"><div><span className="eyebrow">Orientación</span><div className="labels-v343-option-row">{[['auto','Automática'],['horizontal','Horizontal'],['vertical','Vertical']].map(([key,label])=><button type="button" key={key} onClick={()=>setOrientation(key)} className={orientation===key?'active':''}><strong>{label}</strong><small>{key==='auto'?'Ropa vertical; calzado y hogar horizontal':key==='vertical'?'Colgante para prendas y accesorios':'Caja, góndola y mostrador'}</small></button>)}</div></div><div><span className="eyebrow">Composición</span><div className="labels-v343-option-row composition">{[['auto','Automática'],['classic','Clásica'],['two-column','Dos columnas'],['price','Precio protagonista'],['qr','QR protagonista'],['barcode','Barras POS']].map(([key,label])=><button type="button" key={key} onClick={()=>setComposition(key)} className={composition===key?'active':''}><strong>{label}</strong></button>)}</div></div></div><div className="form-split"><label>Tipo de código<select value={mode} onChange={e=>setMode(e.target.value)}><option value="auto">Automático según perfil</option><option value="both">QR catálogo + barras POS</option><option value="qr">Solo QR catálogo</option><option value="barcode">Solo código de barras</option></select></label><label>Formato<select value={sheetLayout} onChange={e=>setSheetLayout(e.target.value)}><option value="a4_2x6">A4: 2 columnas × 6 filas (90 × 43 mm)</option><option value="a4_3x7">A4: 3 columnas × 7 filas (58 × 37 mm)</option><option value="a4_4x8">A4: 4 columnas × 8 filas (43 × 32 mm)</option><option value="a4_vertical_2x3">A4 vertical premium: 2 columnas × 3 filas (90 × 84 mm)</option><option value="a4_vertical_3x4">A4 vertical retail: 3 columnas × 4 filas (58 × 63 mm)</option><option value="a4_vertical_3x3">A4 vertical largo: 3 columnas × 3 filas (52 × 80 mm)</option><option value="roll_1col">Rollo térmico: 1 columna (60 × 40 mm)</option></select></label></div><div className="form-split"><label>Escala de contenido<select value={labelSize} onChange={e=>setLabelSize(e.target.value)}><option value="small">Compacta</option><option value="medium">Equilibrada</option><option value="large">Destacada</option></select></label><label>Cantidad rápida<input type="number" min="1" max="500" value={defaultQty} onChange={e=>setDefaultQty(e.target.value)} /></label></div><div className="labels-v344-editor"><div><span className="eyebrow">Editor visual</span><h3>Ajuste fino antes de imprimir</h3></div><label>Precio<select value={priceEmphasis} onChange={e=>setPriceEmphasis(e.target.value)}><option value="normal">Normal</option><option value="featured">Destacado</option><option value="max">Máximo</option></select></label><label>QR<select value={qrEmphasis} onChange={e=>setQrEmphasis(e.target.value)}><option value="small">Pequeño</option><option value="balanced">Equilibrado</option><option value="large">Grande</option><option value="max">Máximo</option></select></label><label>Espacio vertical<select value={verticalDensity} onChange={e=>setVerticalDensity(e.target.value)}><option value="compact">Compacto</option><option value="relaxed">Normal</option></select></label></div><div className="labels-pro-checks"><label className="check-row"><input type="checkbox" checked={showPrice} onChange={e=>setShowPrice(e.target.checked)} /> Precio destacado</label><label className="check-row"><input type="checkbox" checked={showLogo} onChange={e=>setShowLogo(e.target.checked)} /> Marca Clomar Store</label><label className="check-row"><input type="checkbox" checked={showCodeText} onChange={e=>setShowCodeText(e.target.checked)} /> Código escrito</label></div><div className="button-row"><button className="secondary-btn" onClick={applyQtyToFiltered}>Aplicar cantidad</button><button className="secondary-btn" onClick={applyStockQtyToFiltered}>Usar stock como cantidad</button></div><button className="primary-btn labels-pro-print" onClick={printLabels}>Imprimir / Guardar PDF · {printableItems.length} etiquetas</button><p className="muted">Formato adaptativo: <strong>{sheetInfo}</strong>. Orientación: <strong>{orientation === 'auto' ? `automática: ${activeOrientation}` : activeOrientation}</strong>. En impresión: A4, escala 100 %, márgenes Ninguno y encabezados/pies desactivados.</p></section>
+      <section className="card labels-pro-design labels-v342-design"><h2>Rubro, finalidad y diseño</h2><div className="labels-v344-preset-grid">{Object.entries(LABEL_VISUAL_PRESETS).map(([key, preset])=><button type="button" key={key} onClick={()=>applyVisualPreset(key)} className={`labels-v344-preset ${visualPreset===key?'active':''}`}><strong>{preset.label}</strong><small>{preset.help}</small></button>)}</div><div className="labels-v342-use-grid">{Object.entries(LABEL_USE_INFO).map(([key, info])=><button type="button" key={key} onClick={()=>setLabelUse(key)} className={`labels-v342-use-option ${labelUse===key?'active':''}`}><strong>{info.label}</strong><small>{info.help}</small></button>)}</div><div className="label-template-grid">{Object.entries(LABEL_TEMPLATE_INFO).map(([key, info])=><button type="button" key={key} onClick={()=>setLabelTemplate(key)} className={`label-template-option ${labelTemplate===key?'active':''}`}><strong>{info.label}</strong><small>{info.help}</small></button>)}</div><div className="labels-v343-adaptive-grid"><div><span className="eyebrow">Orientación</span><div className="labels-v343-option-row">{[['auto','Automática'],['horizontal','Horizontal'],['vertical','Vertical']].map(([key,label])=><button type="button" key={key} onClick={()=>setOrientation(key)} className={orientation===key?'active':''}><strong>{label}</strong><small>{key==='auto'?'Ropa vertical; calzado y hogar horizontal':key==='vertical'?'Colgante para prendas y accesorios':'Caja, góndola y mostrador'}</small></button>)}</div></div><div><span className="eyebrow">Composición</span><div className="labels-v343-option-row composition">{[['auto','Automática'],['classic','Clásica'],['two-column','Dos columnas'],['price','Precio protagonista'],['qr','QR protagonista'],['barcode','Barras POS']].map(([key,label])=><button type="button" key={key} onClick={()=>setComposition(key)} className={composition===key?'active':''}><strong>{label}</strong></button>)}</div></div></div><div className="form-split"><label>Tipo de código<select value={mode} onChange={e=>setMode(e.target.value)}><option value="auto">Automático según perfil</option><option value="both">QR catálogo + barras POS</option><option value="qr">Solo QR catálogo</option><option value="barcode">Solo código de barras</option></select></label><label>Formato<select value={sheetLayout} onChange={e=>setSheetLayout(e.target.value)}><option value="a4_2x6">A4: 2 columnas × 6 filas (90 × 43 mm)</option><option value="a4_3x7">A4: 3 columnas × 7 filas (58 × 37 mm)</option><option value="a4_4x8">A4: 4 columnas × 8 filas (43 × 32 mm)</option><option value="a4_vertical_2x3">A4 vertical premium: 2 columnas × 3 filas (90 × 84 mm)</option><option value="a4_vertical_3x4">A4 vertical retail: 3 columnas × 4 filas (58 × 63 mm)</option><option value="a4_vertical_3x3">A4 vertical largo: 3 columnas × 3 filas (52 × 80 mm)</option><option value="a4_vertical_4x4">A4 vertical compacto: 4 columnas × 4 filas (43 × 63 mm)</option><option value="a4_vertical_5x4">A4 vertical fino: 5 columnas × 4 filas (33 × 63 mm)</option><option value="roll_1col">Rollo térmico: 1 columna (60 × 40 mm)</option></select></label></div><div className="form-split"><label>Escala de contenido<select value={labelSize} onChange={e=>setLabelSize(e.target.value)}><option value="small">Compacta</option><option value="medium">Equilibrada</option><option value="large">Destacada</option></select></label><label>Cantidad rápida<input type="number" min="1" max="500" value={defaultQty} onChange={e=>setDefaultQty(e.target.value)} /></label></div><div className="labels-v344-editor"><div><span className="eyebrow">Editor visual</span><h3>Ajuste fino antes de imprimir</h3></div><label>Precio<select value={priceEmphasis} onChange={e=>setPriceEmphasis(e.target.value)}><option value="normal">Normal</option><option value="featured">Destacado</option><option value="max">Máximo</option></select></label><label>QR<select value={qrEmphasis} onChange={e=>setQrEmphasis(e.target.value)}><option value="small">Pequeño</option><option value="balanced">Equilibrado</option><option value="large">Grande</option><option value="max">Máximo</option></select></label><label>Espacio vertical<select value={verticalDensity} onChange={e=>setVerticalDensity(e.target.value)}><option value="compact">Compacto</option><option value="relaxed">Normal</option></select></label></div><div className="labels-pro-checks"><label className="check-row"><input type="checkbox" checked={showPrice} onChange={e=>setShowPrice(e.target.checked)} /> Precio destacado</label><label className="check-row"><input type="checkbox" checked={showLogo} onChange={e=>setShowLogo(e.target.checked)} /> Marca Clomar Store</label><label className="check-row"><input type="checkbox" checked={showCodeText} onChange={e=>setShowCodeText(e.target.checked)} /> Código escrito</label></div><div className="button-row"><button className="secondary-btn" onClick={applyQtyToFiltered}>Aplicar cantidad</button><button className="secondary-btn" onClick={applyStockQtyToFiltered}>Usar stock como cantidad</button></div><button className="primary-btn labels-pro-print" onClick={printLabels}>Imprimir / Guardar PDF · {printableItems.length} etiquetas</button><p className="muted">Formato adaptativo: <strong>{sheetInfo}</strong>. Orientación: <strong>{orientation === 'auto' ? `automática: ${activeOrientation}` : activeOrientation}</strong>. En impresión: A4, escala 100 %, márgenes Ninguno y encabezados/pies desactivados.</p></section>
     </div>
     <section className="card labels-pro-products"><div className="section-row"><div><span className="eyebrow">Selección de impresión</span><h2>Productos para etiquetas</h2></div><span className="muted">El perfil automático adapta talla, color, medida o marca según el rubro.</span></div><div className="labels-pro-product-grid">{filtered.map(p=>{const code=productScanCode(p); const selectedNow=selected.has(p.id); const profile=inferredLabelProfile(p); return <article key={p.id} className={`labels-pro-product ${selectedNow?'selected':''}`}><label className="labels-pro-product-check"><input type="checkbox" checked={selectedNow} onChange={()=>toggleProduct(p.id)} /> Seleccionar</label><img src={productImageSrc(p)} alt={p.name}/><div className="labels-pro-product-body"><strong>{p.name}</strong><small>{labelMetaFor(p, profile)}</small><div><span className={`labels-v342-profile-tag ${profile}`}>{LABEL_USE_INFO[profile]?.label || 'General'}</span><em>{productPriceStatus(p)==='Validado' ? money(p.price) : 'Precio pendiente'}</em></div></div><label className="labels-pro-qty"><small>Copias</small><input type="number" min="1" max="500" value={quantities[p.id] || defaultQty} onChange={e=>setQty(p.id,e.target.value)} /></label></article>})}{!filtered.length&&<p className="muted">No hay productos con esos filtros.</p>}</div></section>
     <section className="card labels-pro-preview labels-v342-preview"><div className="section-row"><div><span className="eyebrow">Vista previa contextual</span><h2>{LABEL_USE_INFO[labelUse]?.label || 'Etiqueta inteligente'}</h2></div><span className={stableCatalogUrl ? 'preview-link' : 'preview-link warning'}>{stableCatalogUrl ? 'QR enlazado a catálogo público' : 'Configure URL pública para QR'}</span></div><div className={`labels-pro-preview-grid template-${resolveLabelTemplate(labelTemplate,labelUse)}`}>{previewItems.map(({product,key})=>{const code=productScanCode(product);const profile=resolveLabelProfile(product,labelUse);const previewOrientation=activeOrientation;const previewComposition=resolveLabelComposition(composition,profile,previewOrientation,effectiveLayout);const template=previewComposition==='qr'?'showcase':resolveLabelTemplate(labelTemplate,labelUse);const baseMode=resolveLabelCodeMode(mode,profile,effectiveLayout);const effectiveMode=resolveCompositionCodeMode(baseMode,previewComposition,profile,effectiveLayout);const ready=productPriceStatus(product)==='Validado'&&Number(product.price||0)>0;return <article className={`labels-pro-card template-${template} profile-${profile} orientation-${previewOrientation} composition-${previewComposition} price-${priceEmphasis} qr-${qrEmphasis} vertical-${verticalDensity}`} key={key}>{showLogo&&<div className="label-pro-brand"><img src={APP_ICON} alt=""/><span>{store?.name||'Clomar Store'}</span></div>}<div className="label-pro-name">{product.name}</div><div className="label-pro-meta">{labelMetaFor(product, profile)}</div>{showPrice&&<div className={`label-pro-price ${ready?'':'pending'}`}><small>{profile==='inventory'?'PRECIO REF.':ready?'PRECIO':'REVISAR'}</small><b>{ready?money(product.price):'Precio pendiente'}</b></div>}<div className={`label-pro-codes mode-${effectiveMode}`}>{(effectiveMode==='qr'||effectiveMode==='both')&&<div><img src={qrUrl(catalogQrValue(product, stableCatalogUrl))} alt="QR catálogo"/><small>{profile==='gondola'?'Escanea':'Catálogo'}</small></div>}{(effectiveMode==='barcode'||effectiveMode==='both')&&<div className="label-pro-barcode"><BarcodeSVG value={code}/>{showCodeText&&<small>{code}</small>}</div>}</div></article>})}</div></section>
@@ -4124,6 +4263,8 @@ function CatalogAdmin({ products = [], profile, store, reload }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [batchWorking, setBatchWorking] = useState('');
   const [catalogPage, setCatalogPage] = useState(1);
+  const [catalogUrlInput, setCatalogUrlInput] = useState(() => getSavedCatalogBaseUrl() || CONFIGURED_CATALOG_URL || RUNTIME_CATALOG_FALLBACK || '');
+  const [catalogUrlNotice, setCatalogUrlNotice] = useState('');
 
   const rows = useMemo(() => products.filter((p) => {
     const search = normalizeText(query);
@@ -4151,8 +4292,18 @@ function CatalogAdmin({ products = [], profile, store, reload }) {
   };
   const updateDraft = (p, patch) => setDrafts(prev => ({ ...prev, [p.id]: { ...draftFor(p), ...patch } }));
   const publishedCount = products.filter(p => p.public_visible && p.catalog_status === 'Publicado').length;
-  const shareUrl = catalogBaseUrl();
+  const shareUrl = catalogBaseUrl(catalogUrlInput);
   const readyForPublic = (p) => p.active !== false && p.status === 'Activo' && productPriceStatus(p) === 'Validado' && asNum(p.price) > 0;
+
+  function savePublicCatalogDomain() {
+    const normalized = normalizeCatalogBaseUrl(catalogUrlInput);
+    if (!normalized) return setCatalogUrlNotice('Ingrese el dominio público de producción de su tienda.');
+    if (isDeploymentSpecificVercelUrl(normalized)) return setCatalogUrlNotice('Ese enlace pertenece a un despliegue temporal de Vercel. Use el dominio de producción de Settings → Domains.');
+    try { localStorage.setItem(CATALOG_URL_STORAGE_KEY, normalized); }
+    catch (_) { return setCatalogUrlNotice('El navegador no permitió guardar el enlace.'); }
+    setCatalogUrlInput(normalized);
+    setCatalogUrlNotice('Dominio público guardado. Ya puede copiar y compartir el catálogo.');
+  }
 
   async function saveProductCatalog(p) {
     const draft = draftFor(p);
@@ -4176,8 +4327,9 @@ function CatalogAdmin({ products = [], profile, store, reload }) {
   }
 
   async function copyCatalogLink() {
-    try { await navigator.clipboard.writeText(catalogBaseUrl()); setCopied(true); setTimeout(() => setCopied(false), 1600); }
-    catch (_) { window.prompt('Copia este enlace del catálogo:', catalogBaseUrl()); }
+    if (!shareUrl) return setCatalogUrlNotice('Primero configure y guarde el dominio público de producción.');
+    try { await navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    catch (_) { window.prompt('Copia este enlace del catálogo:', shareUrl); }
   }
 
   function toggleProductSelection(productId) {
@@ -4207,9 +4359,15 @@ function CatalogAdmin({ products = [], profile, store, reload }) {
 
   return (
     <div className="page catalog-admin-page catalog-v321-page">
-      <div className="hero compact-hero catalog-admin-hero catalog-v321-hero">
-        <div><span className="eyebrow">Canal comercial</span><h1>Catálogo público</h1><p>Controle qué productos ve el cliente. Publicar no descuenta stock ni modifica precios.</p></div>
-        <div className="catalog-link-actions"><div className="catalog-share-address"><span>Enlace para compartir con clientes</span><code>{shareUrl}</code></div><button type="button" className="secondary-btn" onClick={copyCatalogLink}>{copied ? '✓ Enlace copiado' : 'Copiar enlace'}</button><button type="button" className="primary-btn" onClick={() => window.open(shareUrl, '_blank', 'noopener,noreferrer')}>Abrir catálogo</button></div>
+      <div className="hero compact-hero catalog-admin-hero catalog-v321-hero catalog-v322-hero">
+        <div className="catalog-admin-hero-copy"><span className="eyebrow">Canal comercial · acceso para clientes</span><h1>Catálogo público</h1><p>Comparta una vitrina comercial independiente del panel administrativo. Los clientes pueden explorar productos y enviar pedidos por WhatsApp sin iniciar sesión en Clomar Store.</p><div className="catalog-admin-hero-points"><span>✓ Acceso sin usuario</span><span>✓ Precios publicados</span><span>✓ Pedidos por WhatsApp</span></div></div>
+        <div className="catalog-link-panel">
+          <div className="catalog-link-panel-head"><div><span className="catalog-link-eyebrow">ENLACE DE PRODUCCIÓN</span><strong>{shareUrl ? 'Catálogo listo para compartir' : 'Configure el dominio público'}</strong></div><span className={`catalog-link-status ${shareUrl ? 'ready' : 'pending'}`}>{shareUrl ? 'Dominio configurado' : 'Pendiente'}</span></div>
+          <label className="catalog-domain-field"><span>Dominio público de producción en Vercel</span><input value={catalogUrlInput} onChange={e=>{setCatalogUrlInput(e.target.value);setCatalogUrlNotice('');}} placeholder="https://tu-dominio-de-produccion.vercel.app" /></label>
+          <div className="catalog-link-actions"><button type="button" className="secondary-btn" onClick={savePublicCatalogDomain}>Guardar dominio</button><button type="button" className="secondary-btn" disabled={!shareUrl} onClick={copyCatalogLink}>{copied ? '✓ Enlace copiado' : 'Copiar enlace'}</button><button type="button" className="primary-btn" disabled={!shareUrl} onClick={() => window.open(shareUrl, '_blank', 'noopener,noreferrer')}>Abrir catálogo</button></div>
+          {catalogUrlNotice && <small className={`catalog-domain-notice ${shareUrl ? 'success' : ''}`}>{catalogUrlNotice}</small>}
+          <small className="catalog-domain-help">Use el dominio asignado a Production en Vercel → Settings → Domains. No comparta enlaces de Preview ni direcciones con identificadores de despliegue.</small>
+        </div>
       </div>
       <section className="catalog-workflow-strip"><span>1. Valide precio</span><span>2. Active publicación</span><span>3. Revise vista pública</span><span>4. Atienda pedidos por WhatsApp</span></section>
       <section className="card compact-card catalog-summary-card">
@@ -4231,7 +4389,7 @@ function CatalogAdmin({ products = [], profile, store, reload }) {
           return <article className={`card catalog-admin-product catalog-v321-product ${isEditing ? 'is-editing' : ''} ${isSelected ? 'is-selected' : ''}`} key={p.id}>
             <label className="catalog-select-product"><input type="checkbox" checked={isSelected} onChange={() => toggleProductSelection(p.id)} /><span>Seleccionar</span></label>
             <div className="catalog-admin-product-main"><img src={productImageSrc(p)} alt={p.name}/><div className="catalog-product-content"><div className="catalog-product-title"><h3>{p.name}</h3><span className={publicNow ? 'catalog-public-pill published' : 'catalog-public-pill draft'}>{publicNow ? 'Publicado' : 'Borrador'}</span></div><p>{p.code || 'Sin código'} · {p.category || 'General'}{p.brand ? ` · ${p.brand}` : ''}</p><div className="catalog-meta-row"><strong>{money(p.price)}</strong><span className={availability === 'Agotado' ? 'availability-pill soldout' : availability === 'Últimas unidades' ? 'availability-pill low' : 'availability-pill available'}>{availability}</span><small>{productPriceStatus(p) === 'Validado' ? 'Precio validado' : 'Precio pendiente'}</small></div>{!readyForPublic(p) && <div className="catalog-warning">No se puede publicar hasta validar el precio.</div>}</div></div>
-            <div className="catalog-card-actions"><button type="button" className={isEditing ? 'secondary-btn' : 'primary-btn'} onClick={()=>setEditingId(isEditing ? '' : p.id)}>{isEditing ? 'Cerrar edición' : 'Editar publicación'}</button>{publicNow && <button type="button" className="secondary-btn" onClick={()=>window.open(catalogProductUrl(p), '_blank', 'noopener,noreferrer')}>Ver ficha pública</button>}</div>
+            <div className="catalog-card-actions"><button type="button" className={isEditing ? 'secondary-btn' : 'primary-btn'} onClick={()=>setEditingId(isEditing ? '' : p.id)}>{isEditing ? 'Cerrar edición' : 'Editar publicación'}</button>{publicNow && <button type="button" className="secondary-btn" disabled={!shareUrl} onClick={()=>window.open(catalogProductUrl(p, shareUrl), '_blank', 'noopener,noreferrer')}>Ver ficha pública</button>}</div>
             {isEditing && <div className="catalog-admin-form catalog-v321-form">
               <div className="catalog-edit-heading"><div><span className="eyebrow">Configuración de publicación</span><strong>{p.name}</strong></div><span className="result-pill">{publicNow ? 'Visible' : 'No visible'}</span></div>
               <label className="check-row"><input type="checkbox" checked={Boolean(draft.public_visible)} onChange={e=>updateDraft(p,{public_visible:e.target.checked, catalog_status:e.target.checked && draft.catalog_status==='Borrador' ? 'Publicado' : draft.catalog_status})} /> Mostrar en el catálogo público</label>
@@ -4450,11 +4608,14 @@ function WhatsAppCRM({ profile, store, products = [], onNavigate }) {
 }
 
 function isPublicCatalogLocation() {
-  return String(window.location.hash || '').toLowerCase().startsWith('#/catalogo');
+  const path = String(window.location.pathname || '').toLowerCase().replace(/\/$/, '');
+  const hash = String(window.location.hash || '').toLowerCase();
+  return path === '/catalogo' || path.startsWith('/catalogo/') || hash.startsWith('#/catalogo');
 }
 function catalogProductIdFromLocation() {
-  const query = String(window.location.hash || '').split('?')[1] || '';
-  return new URLSearchParams(query).get('product') || '';
+  const pathQuery = String(window.location.search || '').replace(/^\?/, '');
+  const hashQuery = String(window.location.hash || '').split('?')[1] || '';
+  return new URLSearchParams(pathQuery || hashQuery).get('product') || '';
 }
 function catalogProductMessage(product, store) {
   const bits = [
@@ -4475,12 +4636,99 @@ function PublicCatalogApp() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Todas');
+  const [sortBy, setSortBy] = useState('featured');
+  const [brandFilters, setBrandFilters] = useState([]);
+  const [priceMin, setPriceMin] = useState(0);
+  const [priceMax, setPriceMax] = useState(100000);
+  const [viewMode, setViewMode] = useState('grid');
+  const [page, setPage] = useState(1);
+  const [favorites, setFavorites] = useState(() => new Set());
   const [selectedId, setSelectedId] = useState(() => catalogProductIdFromLocation());
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '', note: '' });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
+  const noticeTimerRef = useRef(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const [activeSection, setActiveSection] = useState(() => catalogProductIdFromLocation() ? 'catalog' : 'home');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  function scrollCatalogTo(id, behavior = 'smooth') {
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView({ behavior, block: 'start' });
+  }
+  function showCatalogNotice(message) {
+    setNotice(message);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(''), 2200);
+  }
+  useEffect(() => () => {
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+  }, []);
+  function resetCatalogFilters() {
+    setCategory('Todas');
+    setQuery('');
+    setSortBy('featured');
+    setBrandFilters([]);
+    setPriceMin(priceBounds.min);
+    setPriceMax(priceBounds.max);
+    setPage(1);
+  }
+  function goHome() {
+    setActiveSection('home');
+    setMobileMenuOpen(false);
+    setMobileFiltersOpen(false);
+    setCartOpen(false);
+    closeProduct();
+    resetCatalogFilters();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function goToAllProducts() {
+    setActiveSection('catalog');
+    setMobileMenuOpen(false);
+    setMobileFiltersOpen(false);
+    setCartOpen(false);
+    closeProduct();
+    resetCatalogFilters();
+    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 100);
+  }
+  function goToCategories() {
+    setActiveSection('catalog');
+    setMobileMenuOpen(false);
+    setCartOpen(false);
+    window.setTimeout(() => scrollCatalogTo('catalog-category-strip'), 100);
+  }
+  function goToFeatured() {
+    setActiveSection('catalog');
+    setMobileMenuOpen(false);
+    setCartOpen(false);
+    setCategory('Todas');
+    setQuery('');
+    setBrandFilters([]);
+    setSortBy('featured');
+    setPage(1);
+    window.setTimeout(() => scrollCatalogTo('catalog-products'), 50);
+  }
+  function chooseCatalogCategory(nextCategory) {
+    setActiveSection('catalog');
+    setCategory(nextCategory);
+    setPage(1);
+    setMobileFiltersOpen(false);
+    const results = document.getElementById('catalog-products');
+    if (results) window.setTimeout(() => results.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+  function toggleBrandFilter(brand) {
+    setBrandFilters(current => current.includes(brand) ? current.filter(item => item !== brand) : [...current, brand]);
+    setPage(1);
+  }
+  function toggleFavorite(productId) {
+    setFavorites(current => {
+      const next = new Set(current);
+      if (next.has(productId)) next.delete(productId); else next.add(productId);
+      return next;
+    });
+  }
 
   async function loadCatalog() {
     if (!hasSupabaseConfig) { setError('El catálogo requiere las variables de Supabase configuradas.'); setLoading(false); return; }
@@ -4498,32 +4746,131 @@ function PublicCatalogApp() {
     setLoading(false);
   }
   useEffect(() => { loadCatalog(); }, []);
+  useEffect(() => {
+    document.documentElement.classList.add('clomar-public-catalog');
+    document.body.classList.add('clomar-public-catalog');
+    const updateScrollState = () => setShowBackToTop(window.scrollY > 520);
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    return () => {
+      document.documentElement.classList.remove('clomar-public-catalog');
+      document.body.classList.remove('clomar-public-catalog');
+      window.removeEventListener('scroll', updateScrollState);
+    };
+  }, []);
+  useEffect(() => {
+    if (!mobileFiltersOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [mobileFiltersOpen]);
+  useEffect(() => {
+    if (!cartOpen && !selectedId) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setCartOpen(false);
+        setSelectedId('');
+        window.history.replaceState(null, '', '/catalogo');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [cartOpen, selectedId]);
   useEffect(() => { const onHash = () => setSelectedId(catalogProductIdFromLocation()); window.addEventListener('hashchange', onHash); return () => window.removeEventListener('hashchange', onHash); }, []);
-
-  const categories = useMemo(() => ['Todas', ...Array.from(new Set(products.map(p => p.category || 'General')))], [products]);
+  const categories = useMemo(() => ['Todas', ...Array.from(new Set(products.map(p => p.category || 'General'))).sort((a,b) => a.localeCompare(b, 'es'))], [products]);
   const categoryCounts = useMemo(() => products.reduce((acc,p) => { const key = p.category || 'General'; acc[key] = (acc[key] || 0) + 1; return acc; }, {}), [products]);
-  const visibleProducts = useMemo(() => products.filter(p => {
-    const q = normalizeText(query);
-    const textMatch = !q || [p.name,p.category,p.subcategory,p.brand,p.color,p.size,p.code].some(v => normalizeText(v).includes(q));
-    const catMatch = category === 'Todas' || (p.category || 'General') === category;
-    return textMatch && catMatch;
-  }), [products, query, category]);
+  const brands = useMemo(() => Array.from(new Set(products.map(p => String(p.brand || '').trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'es')), [products]);
+  const homeCategories = useMemo(() => {
+    const rank = (value) => {
+      const name = normalizeText(value);
+      if (name.includes('ropa hombre')) return 0;
+      if (name.includes('ropa mujer')) return 1;
+      if (name.includes('calzado')) return 2;
+      if (name.includes('accesorio')) return 3;
+      return 4;
+    };
+    return categories.filter(value => value !== 'Todas')
+      .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'es'))
+      .slice(0, 4);
+  }, [categories]);
+  const homeFeaturedProducts = useMemo(() => {
+    const featured = products.filter(product => Boolean(product.catalog_featured));
+    const featuredIds = new Set(featured.map(product => product.id));
+    const remaining = products
+      .filter(product => !featuredIds.has(product.id))
+      .sort((a, b) => Number(a.catalog_position ?? 999) - Number(b.catalog_position ?? 999));
+    return [...featured, ...remaining].slice(0, 4);
+  }, [products]);
+  const categoryIcon = (value) => {
+    const name = String(value || '').toLowerCase();
+    if (name.includes('calzado')) return <Footprints size={20}/>;
+    if (name.includes('ropa')) return <Shirt size={20}/>;
+    if (name.includes('accesorio')) return <ShoppingBag size={20}/>;
+    return <Grid2X2 size={20}/>;
+  };
+  const priceBounds = useMemo(() => {
+    const values = products.map(p => asNum(p.price)).filter(value => Number.isFinite(value) && value >= 0);
+    return { min: values.length ? Math.floor(Math.min(...values)) : 0, max: values.length ? Math.ceil(Math.max(...values)) : 100000 };
+  }, [products]);
+  useEffect(() => {
+    if (products.length) {
+      setPriceMin(priceBounds.min);
+      setPriceMax(priceBounds.max);
+    }
+  }, [products, priceBounds.min, priceBounds.max]);
+  useEffect(() => { setPage(1); }, [query, category, sortBy, brandFilters, priceMin, priceMax]);
+  const filteredProducts = useMemo(() => {
+    const filtered = products.filter(p => {
+      const q = normalizeText(query);
+      const textMatch = !q || [p.name,p.category,p.subcategory,p.brand,p.color,p.size,p.code].some(v => normalizeText(v).includes(q));
+      const catMatch = category === 'Todas' || (p.category || 'General') === category;
+      const brandMatch = !brandFilters.length || brandFilters.includes(String(p.brand || '').trim());
+      const price = asNum(p.price);
+      const priceMatch = price >= priceMin && price <= priceMax;
+      return textMatch && catMatch && brandMatch && priceMatch;
+    });
+    return [...filtered].sort((a,b) => {
+      if (sortBy === 'price-asc') return asNum(a.price) - asNum(b.price);
+      if (sortBy === 'price-desc') return asNum(b.price) - asNum(a.price);
+      if (sortBy === 'name') return String(a.name || '').localeCompare(String(b.name || ''), 'es');
+      const featuredDiff = Number(Boolean(b.catalog_featured)) - Number(Boolean(a.catalog_featured));
+      if (featuredDiff) return featuredDiff;
+      return Number(a.catalog_position ?? 999) - Number(b.catalog_position ?? 999);
+    });
+  }, [products, query, category, sortBy, brandFilters, priceMin, priceMax]);
+  const catalogPageSize = 12;
+  const pageCount = Math.max(1, Math.ceil(filteredProducts.length / catalogPageSize));
+  const safePage = Math.min(page, pageCount);
+  const visibleProducts = filteredProducts.slice((safePage - 1) * catalogPageSize, safePage * catalogPageSize);
+  useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
+  function changeCatalogPage(nextPage) {
+    setPage(Math.max(1, Math.min(pageCount, nextPage)));
+    window.setTimeout(() => scrollCatalogTo('catalog-products'), 30);
+  }
   const selected = products.find(p => p.id === selectedId) || null;
   const cartTotal = cart.reduce((sum,line)=>sum+asNum(line.price)*asNum(line.qty),0);
   const cartQty = cart.reduce((sum,line)=>sum+asNum(line.qty),0);
   const inCart = (id) => cart.find(line => line.id === id);
   const canOrder = (p) => catalogAvailabilityLabel(p.availability) !== 'Agotado';
-  const featuredProducts = useMemo(() => {
-    const featured = products.filter(p => p.catalog_featured);
-    return (featured.length ? featured : products).slice(0, 3);
-  }, [products]);
-
-  function selectProduct(p) { setSelectedId(p.id); window.history.replaceState(null, '', `#/catalogo?product=${encodeURIComponent(p.id)}`); }
-  function closeProduct() { setSelectedId(''); window.history.replaceState(null, '', '#/catalogo'); }
+  function selectProduct(p) { setCartOpen(false); setSelectedId(p.id); window.history.replaceState(null, '', `/catalogo?product=${encodeURIComponent(p.id)}`); }
+  function closeProduct() { setSelectedId(''); window.history.replaceState(null, '', '/catalogo'); }
+  function continueShopping() {
+    setCartOpen(false);
+    setSelectedId('');
+    setMobileMenuOpen(false);
+    setActiveSection('catalog');
+    window.history.replaceState(null, '', '/catalogo');
+    window.setTimeout(() => scrollCatalogTo('catalog-products'), 80);
+  }
   function addToCart(p) {
     if (!canOrder(p)) return alert('Este producto está agotado. Puede consultar opciones similares por WhatsApp.');
     setCart(prev => { const exists = prev.find(line => line.id === p.id); if (exists) return prev.map(line => line.id === p.id ? { ...line, qty: Math.min(10, asNum(line.qty) + 1) } : line); return [...prev, { id:p.id, name:p.name, code:p.code, color:p.color, size:p.size, price:asNum(p.price), image_url:p.image_url, qty:1 }]; });
-    setNotice(`${p.name} se agregó al pedido.`); setTimeout(() => setNotice(''), 1800);
+    showCatalogNotice(`${p.name} se agregó al pedido.`);
   }
   function changeCartQty(id, delta) { setCart(prev => prev.map(line => line.id === id ? { ...line, qty: Math.max(1, Math.min(10, asNum(line.qty)+delta)) } : line)); }
   function removeCartLine(id) { setCart(prev => prev.filter(line => line.id !== id)); }
@@ -4544,25 +4891,307 @@ function PublicCatalogApp() {
     const message = ['Hola, deseo confirmar este pedido de catálogo:', `Pedido: ${order?.order_code || 'Solicitud web'}`, '', ...lines, '', `Total referencial: ${money(order?.total_amount || cartTotal)}`, 'Nombre: ' + form.name.trim(), 'Teléfono: ' + form.phone.trim(), form.note.trim() ? `Nota: ${form.note.trim()}` : ''].filter(Boolean).join('\n');
     const url = publicWhatsAppLink(store?.whatsapp_number || store?.phone, message);
     if (popup) popup.location.href = url; else window.location.href = url;
-    setCart([]); setCartOpen(false); setForm({ name:'', phone:'', note:'' }); setNotice(`Pedido ${order?.order_code || ''} registrado. Continúe en WhatsApp para confirmarlo.`);
+    setCart([]); setCartOpen(false); setForm({ name:'', phone:'', note:'' }); showCatalogNotice(`Pedido ${order?.order_code || ''} registrado. Continúe en WhatsApp para confirmarlo.`);
   }
 
   if (loading) return <main className="catalog-public-shell"><div className="catalog-public-loader">Cargando catálogo...</div></main>;
   if (error) return <main className="catalog-public-shell"><section className="catalog-public-error"><h1>Catálogo temporalmente no disponible</h1><p>{error}</p><button className="primary-btn" onClick={loadCatalog}>Reintentar</button></section></main>;
 
   return (
-    <main className="catalog-public-shell catalog-v326-shell">
-      <header className="catalog-public-header"><a className="catalog-public-brand" href="#/catalogo" onClick={closeProduct}><img src={publicAssetUrl(store?.logo_url || APP_ICON)} alt={store?.name || 'Clomar Store'}/><span><strong>{store?.name || 'Clomar Store'}</strong><small>Catálogo oficial</small></span></a><div className="catalog-public-header-actions"><button type="button" className="catalog-whatsapp-btn" onClick={openWhatsAppCatalog}>WhatsApp</button><button type="button" className="catalog-cart-btn" onClick={()=>setCartOpen(true)}>Pedido <span>{cartQty}</span></button></div></header>
-      <section className="catalog-public-hero catalog-v326-hero">
-        <div className="catalog-hero-copy"><span className="catalog-kicker">Compra simple · atención rápida</span><h1>Encuentra productos para tu día a día.</h1><p>Revisa precios, elige tus opciones y confirma tu pedido directamente por WhatsApp.</p><div className="catalog-hero-actions"><button type="button" className="primary-btn" onClick={()=>document.getElementById('catalog-products')?.scrollIntoView({behavior:'smooth'})}>Ver productos</button><button type="button" className="secondary-btn" onClick={openWhatsAppCatalog}>Consultar por WhatsApp</button></div><div className="catalog-hero-points"><span>✓ Precios visibles</span><span>✓ Pedido sin complicaciones</span><span>✓ Atención personalizada</span></div></div>
-        <div className="catalog-hero-showcase"><div className="catalog-hero-showcase-top"><span>CATÁLOGO ACTUALIZADO</span><b>{products.length} producto(s) disponibles</b></div><div className="catalog-hero-mini-products">{featuredProducts.map(p=><button type="button" key={p.id} onClick={()=>selectProduct(p)}><img src={p.image_url || APP_ICON} alt={p.name}/><span><strong>{p.name}</strong><small>{money(p.price)}</small></span></button>)}{!featuredProducts.length && <div className="catalog-hero-empty">Pronto habrá productos disponibles.</div>}</div></div>
+    <main className={`catalog-public-shell catalog-v326-shell catalog-v328-shell catalog-v329-shell catalog-v331-shell catalog-v333-shell catalog-v337-shell clomar-v4-shell ${activeSection === 'home' ? 'catalog-v335-home-view catalog-v337-home-view' : 'catalog-v335-shop-view catalog-v337-shop-view'} ${mobileFiltersOpen ? 'filters-open' : ''}`}>
+      <header className="catalog-public-header catalog-v328-header catalog-v329-header catalog-v331-header catalog-v333-header clomar-v4-header">
+        <button type="button" className="catalog-v333-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={21}/> : <Menu size={21}/>}</button>
+        <a className="catalog-public-brand" href="/catalogo" onClick={(e) => { e.preventDefault(); goHome(); }} aria-label="Clomar Store, inicio">
+          <img src={APP_ICON} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo-clomar-icon.png'; }} />
+          <span><strong>{store?.name || 'Clomar Store'}</strong><small>Todo lo que buscas, en un solo lugar</small></span>
+        </a>
+        <form className="clomar-v4-header-search" role="search" aria-label="Buscar en Clomar Store"
+          onSubmit={e => {
+            e.preventDefault();
+            setActiveSection('catalog');
+            setMobileMenuOpen(false);
+            setPage(1);
+            window.setTimeout(() => scrollCatalogTo('catalog-products'), 70);
+          }}>
+          <Search size={19}/>
+          <input
+            value={query}
+            onChange={e => { setQuery(e.target.value); setPage(1); }}
+            placeholder="¿Qué producto estás buscando?"
+            aria-label="¿Qué producto estás buscando?"
+          />
+          <button type="submit" aria-label="Buscar productos"><Search size={18}/></button>
+        </form>
+        <nav className={`catalog-v329-nav catalog-v331-nav catalog-v333-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Navegación principal">
+          <button type="button" className={activeSection === 'home' ? 'active' : ''} onClick={goHome}><Home size={17}/>Inicio</button>
+          <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={goToAllProducts}><Grid2X2 size={17}/>Catálogo</button>
+          <button type="button" onClick={goToCategories}><Layers size={17}/>Categorías</button>
+          <button type="button" onClick={goToFeatured}><Sparkles size={17}/>Destacados</button>
+          <button type="button" onClick={() => {
+            setActiveSection('home');
+            setMobileMenuOpen(false);
+            window.setTimeout(() => scrollCatalogTo('clomar-home-promo'), 90);
+          }}><Sparkles size={17}/>Ofertas</button>
+        </nav>
+        <div className="catalog-public-header-actions">
+          <button type="button" className="catalog-whatsapp-btn" onClick={openWhatsAppCatalog}><MessageCircle size={17}/><span>WhatsApp</span></button>
+          <button type="button" className="catalog-cart-btn" onClick={() => { setCartOpen(true); setMobileMenuOpen(false); }}><ShoppingCart size={17}/><span>Pedido</span><b>{cartQty}</b></button>
+        </div>
+      </header>
+
+      {activeSection === 'home' && <>
+        <section className="clomar-home-hero clomar-home-hero-poster" aria-label="Bienvenida a Clomar Store">
+          <div className="clomar-home-poster-image" aria-hidden="true" />
+          <div className="clomar-home-hero-copy">
+            <div className="clomar-home-brand-lockup" aria-label="Clomar Store">
+              <span className="clomar-home-brand-bag"><ShoppingBag size={49} strokeWidth={1.7}/><b>C</b><Heart size={13} fill="currentColor"/></span>
+              <span className="clomar-home-brand-words"><strong>Clomar</strong><em>Store<span>♡</span></em></span>
+            </div>
+            <div className="clomar-home-brand-tagline">Todo lo que buscas, en un solo lugar</div>
+            <span className="clomar-home-eyebrow"><Sparkles size={15}/> NUEVA TEMPORADA · COLECCIÓN CLOMAR</span>
+            <h1>TU ESTILO,<br/>TU PERSONALIDAD,<br/><em>TU TIENDA.</em></h1>
+            <p>Ropa, calzado y accesorios con la mejor calidad, variedad y precio.</p>
+            <div className="clomar-home-hero-actions">
+              <button type="button" className="clomar-home-primary" onClick={goToAllProducts}><ShoppingBag size={18}/> Explorar catálogo <ChevronRight size={18}/></button>
+              <button type="button" className="clomar-home-secondary" onClick={() => window.setTimeout(() => scrollCatalogTo('clomar-home-promo'), 70)}><Sparkles size={17}/> Ver promociones</button>
+            </div>
+            <div className="clomar-home-hero-points">
+              <span><ShieldCheck size={15}/> Compra con confianza</span>
+              <span><MessageCircle size={15}/> Atención por WhatsApp</span>
+            </div>
+            <div className="clomar-home-hero-dots" aria-hidden="true"><i className="active"/><i/><i/></div>
+          </div>
+        </section>
+
+        <section className="catalog-v329-benefits catalog-v331-benefits clomar-home-benefits" aria-label="Beneficios de compra">
+          <article><Truck size={29}/><span><b>Envío y coordinación</b><small>Por WhatsApp</small></span></article>
+          <article><ShieldCheck size={29}/><span><b>Compra segura</b><small>Atención directa y confirmación</small></span></article>
+          <article><Headphones size={29}/><span><b>Atención personalizada</b><small>Te asesoramos siempre</small></span></article>
+          <article><Award size={29}/><span><b>Calidad y variedad</b><small>Productos para tu día a día</small></span></article>
+        </section>
+
+        <section className="clomar-home-categories" aria-label="Categorías de productos">
+          <div className="clomar-home-section-head">
+            <div><span>EXPLORA NUESTRAS COLECCIONES</span><h2>Categorías</h2><p>Encuentra rápidamente lo que buscas.</p></div>
+            <button type="button" onClick={goToCategories}>Ver todas las categorías <ChevronRight size={17}/></button>
+          </div>
+          <div className="clomar-home-category-grid">
+            {homeCategories.map((value, index) => {
+              const categoryProduct = products.find(product => (product.category || 'General') === value && product.image_url) || products.find(product => (product.category || 'General') === value);
+              return <button type="button" key={value} className={`clomar-home-category-card clomar-home-category-card-${index + 1}`} onClick={() => chooseCatalogCategory(value)}>
+                <img src={categoryProduct?.image_url || APP_ICON} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                <span className="clomar-home-category-shade" />
+                <span className="clomar-home-category-copy"><small>DESCUBRE</small><strong>{value}</strong><i><ChevronRight size={17}/></i></span>
+              </button>;
+            })}
+          </div>
+        </section>
+
+        <section className="clomar-home-featured" aria-label="Productos destacados">
+          <div className="clomar-home-section-head">
+            <div><span>UNA SELECCIÓN PARA TI</span><h2>Nuestros productos destacados</h2><p>Explora algunos de los artículos disponibles en Clomar Store.</p></div>
+            <button type="button" onClick={goToFeatured}>Ver catálogo completo <ChevronRight size={17}/></button>
+          </div>
+          {homeFeaturedProducts.length ? <div className="clomar-home-featured-grid">
+            {homeFeaturedProducts.map((product, index) => <article className="clomar-home-product-card" key={product.id} style={{'--home-card-index': index}}>
+              <button type="button" className="clomar-home-product-image" onClick={() => selectProduct(product)} aria-label={`Ver detalles de ${product.name}`}>
+                <img src={product.image_url || APP_ICON} alt={product.name} loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                <span className={product.catalog_featured ? 'is-featured' : ''}>{product.catalog_featured ? 'Destacado' : catalogAvailabilityLabel(product.availability)}</span>
+              </button>
+              <div className="clomar-home-product-info">
+                <small>{product.category || 'General'}</small>
+                <h3>{product.name}</h3>
+                <div className="clomar-home-product-price"><strong>{money(product.price)}</strong><span className={product.availability === 'Agotado' ? 'is-soldout' : ''}>{catalogAvailabilityLabel(product.availability)}</span></div>
+                <div className="clomar-home-product-actions">
+                  <button type="button" onClick={() => selectProduct(product)}>Ver detalles</button>
+                  <button type="button" onClick={() => addToCart(product)} disabled={!canOrder(product)}><ShoppingCart size={14}/> Añadir</button>
+                </div>
+              </div>
+            </article>)}
+          </div> : <p className="clomar-home-empty">Pronto encontrarás productos destacados en esta sección.</p>}
+        </section>
+
+        <section className="clomar-home-promo clomar-v4-flash" id="clomar-home-promo" aria-label="Ofertas flash y promociones">
+          <div className="clomar-v4-flash-burst"><span><small>HASTA</small><strong>30%</strong><small>DESCUENTO</small></span></div>
+          <div className="clomar-v4-flash-copy">
+            <span>CLOMAR STORE · OFERTAS DE TEMPORADA</span>
+            <h2>Promociones especiales para renovar tu estilo.</h2>
+            <p>Descuentos en productos seleccionados. Consulta precios, tallas y colores disponibles por WhatsApp.</p>
+          </div>
+          <div className="clomar-v4-flash-products" aria-label="Productos de la selección Clomar">
+            {homeFeaturedProducts.slice(0, 2).map((product, index) => <button
+              type="button"
+              key={product.id}
+              className={`clomar-v4-flash-product clomar-v4-flash-product-${index + 1}`}
+              onClick={() => selectProduct(product)}
+              aria-label={`Ver ${product.name}`}>
+              <img src={product.image_url || APP_ICON} alt="" loading="lazy"
+                onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+            </button>)}
+          </div>
+          <button type="button" className="clomar-v4-flash-cta"
+            onClick={() => window.open(
+              publicWhatsAppLink(
+                store?.whatsapp_number || store?.phone,
+                'Hola, deseo consultar las ofertas flash y los descuentos vigentes de Clomar Store.'
+              ),
+              '_blank',
+              'noopener,noreferrer'
+            )}>
+            Ver promociones <ChevronRight size={18}/>
+          </button>
+          <div className="clomar-home-promo-orb" />
+        </section>
+      </>}
+      {activeSection === 'catalog' && <div className="catalog-v335-catalog-stage">
+      <div className="catalog-v339-sticky-controls" aria-label="Controles persistentes del catálogo">
+        <section className="catalog-v333-category-strip" id="catalog-category-strip" aria-label="Explorar categorías">
+          {categories.map((c) => <button key={c} type="button" className={category === c ? 'active' : ''} onClick={() => chooseCatalogCategory(c)}>
+            {categoryIcon(c)}<span>{c === 'Todas' ? 'Todas' : c}</span><b>{c === 'Todas' ? products.length : categoryCounts[c] || 0}</b>
+          </button>)}
+        </section>
+        <div className="catalog-v339-controls-content">
+          <div className="catalog-v331-heading">
+            <div className="catalog-v331-title">
+              <span className="catalog-v331-eyebrow">TIENDA CLOMAR STORE</span>
+              <h1>Catálogo de <em>Productos</em></h1>
+              <p>Explora nuestra selección, filtra por categoría y arma tu pedido fácilmente.</p>
+            </div>
+            <form className="catalog-v331-search" onSubmit={e=>{e.preventDefault();setPage(1);}}>
+              <Search size={20}/>
+              <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="¿Qué estás buscando? (ej. bóxer, calcetines, botas...)" />
+              <button type="submit">Buscar</button>
+            </form>
+          </div>
+
+        </div>
+      </div>
+
+      <div className="catalog-v331-toolbar clomar-catalog-scroll-toolbar">
+        <div className="catalog-v331-count"><ShoppingCart size={16}/><strong>{filteredProducts.length}</strong> productos disponibles</div>
+        <div className="catalog-v331-toolbar-actions">
+          <button type="button" className="catalog-v333-mobile-filter-button" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filtros <b>{filteredProducts.length}</b></button>
+          <label className="catalog-v331-sort"><span>Ordenar por:</span><select value={sortBy} onChange={e=>setSortBy(e.target.value)}><option value="featured">Recomendado</option><option value="price-asc">Menor precio</option><option value="price-desc">Mayor precio</option><option value="name">Nombre A–Z</option></select><ChevronDown size={16}/></label>
+          <div className="catalog-v331-view-toggle" role="group" aria-label="Tipo de visualización">
+            <button type="button" className={viewMode==='grid'?'active':''} onClick={()=>setViewMode('grid')} aria-label="Vista de cuadrícula"><Grid2X2 size={18}/></button>
+            <button type="button" className={viewMode==='list'?'active':''} onClick={()=>setViewMode('list')} aria-label="Vista de lista"><List size={18}/></button>
+          </div>
+        </div>
+      </div>
+
+      {notice && !cartOpen && <div className="catalog-toast catalog-v336-toast" role="status" aria-live="polite"><span>{notice}</span></div>}
+
+      <form className="catalog-v336-mobile-search" role="search" aria-label="Buscar productos" onSubmit={e=>{e.preventDefault();setPage(1);}}>
+        <Search size={19}/>
+        <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="¿Qué estás buscando? (bóxer, calcetines, botas...)" aria-label="Buscar productos"/>
+        <button type="submit">Buscar</button>
+      </form>
+
+      <section className="catalog-v331-shop" id="catalog-products">
+        <button type="button" className="catalog-v333-filter-backdrop" onClick={() => setMobileFiltersOpen(false)} aria-label="Cerrar filtros" />
+        <aside className="catalog-v331-filters" id="catalog-filters" aria-label="Filtros de productos">
+          <div className="catalog-v331-filter-head"><SlidersHorizontal size={19}/><strong>Filtros</strong><span>{filteredProducts.length}</span><button type="button" className="catalog-v333-filter-close" onClick={() => setMobileFiltersOpen(false)} aria-label="Cerrar filtros"><X size={20}/></button></div>
+          <section className="catalog-v331-filter-group">
+            <h3>Categoría</h3>
+            <div className="catalog-v331-check-list">
+              {categories.map(c => <label key={c} className="catalog-v331-check">
+                <input type="checkbox" checked={category === c || (c === 'Todas' && category === 'Todas')} onChange={() => chooseCatalogCategory(c === 'Todas' ? 'Todas' : category === c ? 'Todas' : c)} />
+                <span>{c === 'Todas' ? 'Todas las categorías' : c}</span>
+                <small>{c === 'Todas' ? products.length : categoryCounts[c] || 0}</small>
+              </label>)}
+            </div>
+          </section>
+          <section className="catalog-v331-filter-group">
+            <h3>Marca</h3>
+            <div className="catalog-v331-check-list catalog-v331-brand-list">
+              {brands.map(brand => <label key={brand} className="catalog-v331-check">
+                <input type="checkbox" checked={brandFilters.includes(brand)} onChange={() => toggleBrandFilter(brand)} />
+                <span>{brand}</span>
+                <small>{products.filter(p => String(p.brand || '').trim() === brand).length}</small>
+              </label>)}
+              {!brands.length && <small className="catalog-v331-muted">Las marcas aparecerán cuando existan productos publicados.</small>}
+            </div>
+          </section>
+          <section className="catalog-v331-filter-group catalog-v331-price-filter">
+            <h3>Precio (S/)</h3>
+            <div className="catalog-v331-price-labels"><span>{money(priceMin)}</span><span>{money(priceMax)}</span></div>
+            <div className="catalog-v331-range-stack">
+              <input aria-label="Precio mínimo" type="range" min={priceBounds.min} max={priceBounds.max} step="1" value={Math.min(priceMin, priceBounds.max)} onChange={e => setPriceMin(Math.min(Number(e.target.value), priceMax))} />
+              <input aria-label="Precio máximo" type="range" min={priceBounds.min} max={priceBounds.max} step="1" value={Math.max(priceMax, priceBounds.min)} onChange={e => setPriceMax(Math.max(Number(e.target.value), priceMin))} />
+            </div>
+            <div className="catalog-v331-price-inputs">
+              <label><span>Mín.</span><input type="number" min={priceBounds.min} max={priceMax} value={priceMin} onChange={e=>setPriceMin(Math.max(priceBounds.min, Math.min(Number(e.target.value || 0), priceMax)))} /></label>
+              <label><span>Máx.</span><input type="number" min={priceMin} max={priceBounds.max} value={priceMax} onChange={e=>setPriceMax(Math.max(priceMin, Math.min(Number(e.target.value || 0), priceBounds.max)))} /></label>
+            </div>
+          </section>
+          <button type="button" className="catalog-v331-clear" onClick={resetCatalogFilters}><X size={15}/> Limpiar filtros</button>
+        </aside>
+
+        <div className="catalog-v331-results">
+          <div className="catalog-v331-result-meta"><span>Mostrando <strong>{filteredProducts.length ? (safePage-1)*catalogPageSize+1 : 0}–{Math.min(safePage*catalogPageSize, filteredProducts.length)}</strong> de <strong>{filteredProducts.length}</strong> productos</span>{(query || category !== 'Todas' || brandFilters.length || priceMin !== priceBounds.min || priceMax !== priceBounds.max) && <button type="button" onClick={resetCatalogFilters}>Quitar filtros</button>}</div>
+
+          {visibleProducts.length ? <div className={`catalog-v331-grid ${viewMode==='list'?'is-list':''}`}>
+            {visibleProducts.map((p,index) => <article className="catalog-v331-product" key={p.id} style={{'--card-index': index}}>
+              <div className="catalog-v331-product-media">
+                <button type="button" className="catalog-v331-product-image" onClick={()=>selectProduct(p)} aria-label={`Ver ${p.name}`}>
+                  <img src={p.image_url || APP_ICON} alt={p.name} loading={index < 4 ? "eager" : "lazy"} decoding="async" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                </button>
+                <span className={`catalog-v331-stock ${p.availability==='Agotado'?'soldout':p.availability==='Últimas unidades'?'low':''}`}>{catalogAvailabilityLabel(p.availability)}</span>
+                {p.catalog_featured && <span className="catalog-v331-featured">Destacado</span>}
+                <button type="button" className={`catalog-v331-favorite ${favorites.has(p.id)?'is-favorite':''}`} onClick={()=>toggleFavorite(p.id)} aria-label={favorites.has(p.id)?'Quitar de favoritos':'Agregar a favoritos'}><Heart size={18} fill={favorites.has(p.id)?'currentColor':'none'}/></button>
+              </div>
+              <div className="catalog-v331-product-body">
+                <span className="catalog-v331-category">{p.category || 'General'}</span>
+                <h2>{p.name}</h2>
+                <p>{[p.brand,p.color,p.size].filter(Boolean).join(' · ') || 'Producto Clomar Store'}</p>
+                <strong className="catalog-v331-price">{money(p.price)}</strong>
+                <div className="catalog-v331-product-actions">
+                  <button type="button" className="catalog-v331-details" onClick={()=>selectProduct(p)}>Ver detalles</button>
+                  <button type="button" className="catalog-v331-add" disabled={!canOrder(p)} onClick={()=>addToCart(p)}><ShoppingCart size={15}/>{canOrder(p)?(inCart(p.id)?'Agregar otra':'Agregar al pedido'):'Agotado'}</button>
+                </div>
+              </div>
+            </article>)}
+          </div> : <div className="catalog-v331-empty"><Search size={30}/><h2>No encontramos productos</h2><p>Prueba otra búsqueda o elimina los filtros para ver todo el catálogo.</p><button type="button" onClick={resetCatalogFilters}>Ver todos los productos</button><button type="button" onClick={openWhatsAppCatalog}>Consultar por WhatsApp</button></div>}
+
+          {filteredProducts.length > catalogPageSize && <nav className="catalog-v331-pagination" aria-label="Paginación del catálogo">
+            <span>Mostrando {visibleProducts.length} de {filteredProducts.length} productos</span>
+            <div>
+              <button type="button" onClick={()=>changeCatalogPage(safePage-1)} disabled={safePage===1} aria-label="Página anterior"><ChevronLeft size={18}/></button>
+              {Array.from({length:pageCount},(_,i)=>i+1).map(n=><button type="button" key={n} className={safePage===n?'active':''} onClick={()=>changeCatalogPage(n)}>{n}</button>)}
+              <button type="button" onClick={()=>changeCatalogPage(safePage+1)} disabled={safePage===pageCount} aria-label="Página siguiente"><ChevronRight size={18}/></button>
+            </div>
+          </nav>}
+        </div>
       </section>
-      <section className="catalog-category-rail-wrap"><div className="catalog-category-rail">{categories.map(c=><button key={c} type="button" className={category===c?'active':''} onClick={()=>setCategory(c)}><span>{c}</span><b>{c === 'Todas' ? products.length : categoryCounts[c] || 0}</b></button>)}</div></section>
-      <section className="catalog-public-trust catalog-v326-trust"><div><span>01</span><b>Compra con confianza</b><small>Verá precio y disponibilidad antes de consultar.</small></div><div><span>02</span><b>Pedido por WhatsApp</b><small>Envíe su selección y reciba confirmación personal.</small></div><div><span>03</span><b>Atención directa</b><small>Un asesor confirma talla, color y entrega.</small></div></section>
-      {notice && <div className="catalog-toast">{notice}</div>}
-      <section className="catalog-products-section" id="catalog-products"><div className="catalog-products-head"><div><span className="catalog-kicker">Explorar</span><h2>{category === 'Todas' ? 'Productos disponibles' : category}</h2><p>{visibleProducts.length} resultado(s) · use la búsqueda para filtrar por marca, color, talla o nombre.</p></div><div className="catalog-public-search"><Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar producto, talla, color o marca..." /></div></div><section className="catalog-public-grid catalog-v326-grid">{visibleProducts.map(p => <article className="catalog-public-card catalog-v326-card" key={p.id}><button type="button" className="catalog-image-btn" onClick={()=>selectProduct(p)}><img src={p.image_url || APP_ICON} alt={p.name}/>{p.catalog_featured && <span className="catalog-featured-badge">Recomendado</span>}<span className={p.availability==='Agotado'?'catalog-availability soldout':p.availability==='Últimas unidades'?'catalog-availability low':'catalog-availability'}>{catalogAvailabilityLabel(p.availability)}</span></button><div className="catalog-card-body"><p>{p.category || 'General'}</p><h2>{p.name}</h2><small>{[p.brand,p.color,p.size].filter(Boolean).join(' · ') || 'Producto Clomar Store'}</small><strong>{money(p.price)}</strong><div className="catalog-card-actions"><button type="button" className="secondary-btn" onClick={()=>consultProduct(p)}>Consultar</button><button type="button" className="primary-btn" disabled={!canOrder(p)} onClick={()=>addToCart(p)}>{canOrder(p) ? (inCart(p.id) ? 'Agregar otra' : 'Agregar al pedido') : 'Agotado'}</button></div></div></article>)}{visibleProducts.length > 0 && visibleProducts.length < 4 && <article className="catalog-assistance-card catalog-v326-assistance"><span>¿Necesita otra opción?</span><h2>Le ayudamos por WhatsApp</h2><p>Consulte por modelos, tallas, colores o productos similares disponibles.</p><button type="button" onClick={openWhatsAppCatalog}>Hablar con un asesor</button></article>}{!visibleProducts.length && <section className="catalog-empty"><h2>No encontramos productos</h2><p>Pruebe otra búsqueda o consulte por WhatsApp.</p><button type="button" onClick={openWhatsAppCatalog}>Consultar por WhatsApp</button></section>}</section></section>
-      {selected && <div className="catalog-detail-backdrop" onMouseDown={closeProduct}><article className="catalog-detail-modal" onMouseDown={e=>e.stopPropagation()}><button type="button" className="catalog-detail-close" onClick={closeProduct}>×</button><img src={selected.image_url || APP_ICON} alt={selected.name}/><div><span className={selected.availability==='Agotado'?'catalog-availability soldout':selected.availability==='Últimas unidades'?'catalog-availability low':'catalog-availability'}>{catalogAvailabilityLabel(selected.availability)}</span><p>{selected.category || 'General'}</p><h2>{selected.name}</h2><strong>{money(selected.price)}</strong><div className="catalog-detail-specs">{selected.brand && <span>Marca: {selected.brand}</span>}{selected.color && <span>Color: {selected.color}</span>}{selected.size && <span>Talla: {selected.size}</span>}{selected.code && <span>Código: {selected.code}</span>}</div><p className="catalog-detail-description">{selected.catalog_description || selected.description || 'Consulta disponibilidad y detalles por WhatsApp.'}</p><div className="catalog-detail-actions"><button className="secondary-btn" type="button" onClick={()=>consultProduct(selected)}>Consultar por WhatsApp</button><button className="primary-btn" type="button" disabled={!canOrder(selected)} onClick={()=>{addToCart(selected); setCartOpen(true);}}>{canOrder(selected)?'Agregar al pedido':'Agotado'}</button></div></div></article></div>}
-      {cartOpen && <div className="catalog-cart-backdrop" onMouseDown={()=>setCartOpen(false)}><aside className="catalog-cart-drawer" onMouseDown={e=>e.stopPropagation()}><div className="catalog-cart-head"><div><span>Pedido por WhatsApp</span><h2>Tu selección</h2></div><button type="button" onClick={()=>setCartOpen(false)}>×</button></div>{cart.length ? <><div className="catalog-cart-lines">{cart.map(line=><article key={line.id}><img src={line.image_url || APP_ICON} alt={line.name}/><div><strong>{line.name}</strong><small>{[line.color,line.size,line.code].filter(Boolean).join(' · ')}</small><b>{money(line.price)}</b></div><div className="cart-qty-control"><button type="button" onClick={()=>changeCartQty(line.id,-1)}>−</button><span>{line.qty}</span><button type="button" onClick={()=>changeCartQty(line.id,1)}>+</button><button type="button" className="cart-remove" onClick={()=>removeCartLine(line.id)}>Quitar</button></div></article>)}</div><div className="catalog-cart-total"><span>Total referencial</span><strong>{money(cartTotal)}</strong></div><form className="catalog-order-form" onSubmit={submitOrder}><label>Nombre<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Nombre y apellido" required /></label><label>Tu WhatsApp<input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} inputMode="tel" placeholder="999 999 999" required /></label><label>Nota opcional<textarea value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Color alternativo, entrega, consulta..." rows="3" /></label><p>Al enviar, registramos la solicitud y abrimos WhatsApp para confirmar disponibilidad y pago.</p><button type="submit" className="primary-btn" disabled={submitting}>{submitting ? 'Registrando...' : 'Enviar pedido por WhatsApp'}</button></form></> : <div className="catalog-cart-empty"><h3>Tu pedido está vacío</h3><p>Agregue productos del catálogo para enviarlos por WhatsApp.</p></div>}</aside></div>}
+      </div>}
+      {selected && <div className="catalog-detail-backdrop catalog-v337-detail-backdrop" onMouseDown={closeProduct}>
+        <article className="catalog-detail-modal catalog-v337-detail-modal" onMouseDown={e=>e.stopPropagation()}>
+          <button type="button" className="catalog-detail-close" onClick={closeProduct} aria-label="Cerrar detalles">×</button>
+          <img className="catalog-v337-detail-image" src={selected.image_url || APP_ICON} alt={selected.name}/>
+          <div className="catalog-v337-detail-content">
+            <span className={selected.availability==='Agotado'?'catalog-availability soldout':selected.availability==='Últimas unidades'?'catalog-availability low':'catalog-availability'}>{catalogAvailabilityLabel(selected.availability)}</span>
+            <p>{selected.category || 'General'}</p>
+            <h2>{selected.name}</h2>
+            <strong>{money(selected.price)}</strong>
+            <div className="catalog-detail-specs">{selected.brand && <span>Marca: {selected.brand}</span>}{selected.code && <span>Código: {selected.code}</span>}</div>
+            {selected.size && <div className="catalog-detail-variant-block"><small>Tallas disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.size).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
+            {selected.color && <div className="catalog-detail-variant-block"><small>Colores disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.color).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
+            <p className="catalog-detail-description">{selected.catalog_description || selected.description || 'Consulta disponibilidad y detalles por WhatsApp.'}</p>
+            <div className="catalog-detail-actions"><button className="secondary-btn" type="button" onClick={()=>consultProduct(selected)}>Consultar por WhatsApp</button><button className="primary-btn" type="button" disabled={!canOrder(selected)} onClick={()=>{addToCart(selected); closeProduct(); setCartOpen(true);}}>{canOrder(selected)?'Agregar al pedido':'Agotado'}</button></div>
+          </div>
+        </article>
+      </div>}
+      {cartOpen && <div className="catalog-cart-backdrop catalog-v338-cart-backdrop" role="presentation" onMouseDown={()=>setCartOpen(false)}><aside className="catalog-cart-drawer catalog-v338-cart-drawer" role="dialog" aria-modal="true" aria-label="Tu pedido" onMouseDown={e=>e.stopPropagation()}>
+        <div className="catalog-cart-head catalog-v338-cart-head"><div className="catalog-v338-cart-title"><span>RESUMEN DE COMPRA</span><h2>Tu pedido</h2><small>{cartQty} {cartQty === 1 ? 'producto seleccionado' : 'productos seleccionados'}</small></div><div className="catalog-v338-cart-head-actions"><button type="button" className="catalog-v338-continue" onClick={continueShopping}>Seguir comprando</button><button type="button" className="catalog-v338-cart-close" onClick={()=>setCartOpen(false)} aria-label="Cerrar pedido">×</button></div></div>
+        {cart.length ? <><div className="catalog-cart-lines catalog-v338-cart-lines">{cart.map(line=><article key={line.id}><img src={line.image_url || APP_ICON} alt={line.name}/><div className="catalog-v338-cart-item-info"><strong>{line.name}</strong><small>{[line.color,line.size,line.code].filter(Boolean).join(' · ') || 'Producto Clomar Store'}</small><b>{money(line.price)}</b></div><div className="cart-qty-control catalog-v338-qty-control"><button type="button" onClick={()=>changeCartQty(line.id,-1)} aria-label={`Disminuir ${line.name}`}>−</button><span>{line.qty}</span><button type="button" onClick={()=>changeCartQty(line.id,1)} aria-label={`Aumentar ${line.name}`}>+</button><button type="button" className="cart-remove" onClick={()=>removeCartLine(line.id)}>Quitar</button></div></article>)}</div><div className="catalog-cart-total catalog-v338-cart-total"><span>Total referencial</span><strong>{money(cartTotal)}</strong></div><form className="catalog-order-form catalog-v338-order-form" onSubmit={submitOrder}><label>Nombre<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Nombre y apellido" required /></label><label>Tu WhatsApp<input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} inputMode="tel" placeholder="999 999 999" required /></label><label>Nota opcional<textarea value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Color alternativo, entrega, consulta..." rows="2" /></label><p>Al enviar, registramos tu solicitud y abrimos WhatsApp para confirmar disponibilidad y pago.</p><button type="submit" className="primary-btn" disabled={submitting}>{submitting ? 'Registrando...' : 'Enviar pedido por WhatsApp'}</button></form></> : <div className="catalog-cart-empty catalog-v338-cart-empty"><div className="catalog-v338-empty-icon"><ShoppingCart size={28}/></div><h3>Tu pedido está vacío</h3><p>Explora el catálogo y agrega los productos que te interesen.</p><button type="button" onClick={continueShopping}>Explorar productos</button></div>}
+      </aside></div>}
+      {showBackToTop && <button type="button" className="catalog-v329-back-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Volver al inicio"><ArrowUp size={17}/>Volver arriba</button>}
+      <nav className="catalog-v333-mobile-bottom catalog-v338-mobile-bottom" aria-label="Navegación móvil">
+        <button type="button" className={activeSection === 'home' ? 'active' : ''} onClick={goHome} aria-label="Ir al inicio"><Home size={19}/><span>Inicio</span></button>
+        <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={goToAllProducts} aria-label="Ver catálogo"><Grid2X2 size={19}/><span>Catálogo</span></button>
+        <button type="button" className={cartOpen ? 'active' : ''} onClick={() => { closeProduct(); setCartOpen(true); }} aria-label={`Abrir pedido, ${cartQty} productos`}><ShoppingCart size={19}/><span>Pedido{cartQty ? ` (${cartQty})` : ''}</span></button>
+        <button type="button" onClick={openWhatsAppCatalog} aria-label="Contactar por WhatsApp"><MessageCircle size={19}/><span>WhatsApp</span></button>
+      </nav>
       <footer className="catalog-public-footer"><strong>{store?.name || 'Clomar Store'}</strong><span>Precios sujetos a confirmación de disponibilidad al momento de atender el pedido.</span></footer>
     </main>
   );
