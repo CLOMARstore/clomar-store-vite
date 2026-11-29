@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V04.6.1 · Corrección de esquema Supabase';
+const APP_VERSION = 'V04.6.2 · Alta de productos, promociones y galería';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -148,6 +148,12 @@ const productDiscountInfo = (product) => {
   return { active: enabled, current, original, percent, savings: enabled ? original - current : 0 };
 };
 const splitImageUrls = (value = '') => [...new Set(String(value || '').split(/\r?\n/).map(url => url.trim()).filter(url => /^https?:\/\//i.test(url)))];
+const generateProductCode = () => {
+  const token = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return `CLM-${token.toUpperCase()}`;
+};
 
 const CODE128_PATTERNS = [
   '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'
@@ -2910,11 +2916,19 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
     if (form.price_status === 'Validado' && regularPricePreview <= 0) return alert('No puedes validar un producto con precio 0.');
     if (form.catalog_discount_active && (discountPercentPreview <= 0 || discountPercentPreview >= 100)) return alert('El descuento debe estar entre 1% y 90%.');
     if (form.price_status === 'Validado' && asNum(form.min_price) > 0 && effectivePricePreview < asNum(form.min_price)) return alert('El precio promocional no puede ser menor al precio mínimo permitido.');
+    if (form.public_visible && form.catalog_status === 'Publicado' && form.price_status !== 'Validado') return alert('Para publicar este producto, cambia “Estado del precio” a “Validado”. Si todavía no está confirmado, guárdalo como borrador.');
+    if (form.public_visible && form.catalog_status === 'Publicado' && effectivePricePreview <= 0) return alert('Para publicar, registra un precio mayor a cero.');
     setSaving(true);
     try {
+      // Comprueba el esquema antes de subir imágenes para evitar archivos huérfanos.
+      const { error: schemaError } = await supabase.from('products')
+        .select('id,store_id,catalog_original_price,catalog_discount_percent,catalog_discount_active,image_urls,public_visible,catalog_status,price_status')
+        .limit(0);
+      if (schemaError) throw schemaError;
       const imageData = await uploadProductImage();
+      const codeValue = form.code.trim() || generateProductCode();
       const payload = {
-        code: form.code.trim(),
+        code: codeValue,
         barcode: form.barcode.trim(),
         name: form.name.trim(),
         category: form.category.trim() || 'General',
@@ -2961,7 +2975,7 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
           active: true,
           store_id: productStoreId,
           created_by: profile?.id || null,
-        });
+        }).select('id').single();
         if (error) throw error;
       }
       setForm(emptyForm);
@@ -2974,13 +2988,16 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
     } catch (error) {
       console.error('Error al guardar producto:', error);
       const message = String(error?.message || '');
-      const schemaText = `${error?.code || ''} ${message}`;
-      const missingCatalogSchema = /PGRST204|schema cache|could not find.*column|column.*does not exist/i.test(schemaText)
-        && /catalog_discount_active|catalog_discount_percent|catalog_original_price|image_urls/i.test(message);
-      if (missingCatalogSchema) {
-        alert('Falta actualizar el esquema de Supabase para promociones y galería. Abre Supabase → SQL Editor y ejecuta supabase/fix_v046_product_discount_schema.sql. Luego recarga Clomar Store y vuelve a guardar. No necesitas borrar ni volver a crear el producto.');
+      const errorText = [error?.code, message, error?.details, error?.hint].filter(Boolean).join(' · ');
+      const schemaProblem = /PGRST204|PGRST202|schema cache|could not find.*column|column.*does not exist/i.test(errorText);
+      if (schemaProblem) {
+        alert(`Supabase todavía no tiene actualizado el esquema de Clomar Store. Ejecuta completo el archivo supabase/migrate_v0462_products_promotions_gallery.sql en el SQL Editor del proyecto correcto. Después espera unos segundos, recarga esta página con Ctrl + F5 y vuelve a guardar. Detalle: ${message}`);
+      } else if (error?.code === '23505' || /duplicate key|unique constraint/i.test(errorText)) {
+        alert('Ese código de producto ya existe. Deja vacío el campo “Código interno” para que Clomar genere uno automáticamente, o escribe un código diferente.');
+      } else if (error?.code === '42501' || /row-level security|permission denied/i.test(errorText)) {
+        alert('Supabase rechazó el registro por permisos. Verifica que tu usuario esté Activo, que tenga rol Dueño, Administrador o Almacén y que su tienda coincida con el ID de tienda del producto. Ejecuta la migración V04.6.2 y revisa las políticas RLS.');
       } else {
-        alert(message || 'No se pudo guardar el producto.');
+        alert(errorText || 'No se pudo guardar el producto.');
       }
     } finally {
       setSaving(false);
@@ -3033,7 +3050,7 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
             <small className="product-gallery-help">La primera imagen es la portada. Las URL adicionales aparecerán como miniaturas en la ficha pública del producto.</small>
           </div>
           <div className="form-split">
-            <label>Código interno<input value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="0004" /></label>
+            <label>Código interno<input value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="Automático si se deja vacío" /><small>Si no escribes un código, se genera uno único al guardar.</small></label>
             <label>Código de barras<input value={form.barcode} onChange={e=>setForm({...form,barcode:e.target.value})} placeholder="Escanea o escribe el código" /></label>
           </div>
           <label>Nombre del producto<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Nombre comercial del producto" /></label>
@@ -3077,19 +3094,19 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
             <label>Descripción del producto para POS e inventario<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Ej.: Camisa de algodón, manga larga, corte regular. Detalles útiles para identificar el producto en el POS." rows={3} /></label>
             <label>Descripción comercial para clientes<textarea value={form.catalog_description} onChange={e=>setForm({...form,catalog_description:e.target.value})} placeholder="Describe el producto para la tienda virtual: material, características, uso, cuidados u otros detalles confirmados." rows={3} /></label>
           </section>
-          <details className="product-advanced-section">
-            <summary>Opciones avanzadas: catálogo, margen y notas</summary>
-          <section className="catalog-inline-config">
-            <strong>Catálogo público</strong>
-            <label className="check-row"><input type="checkbox" checked={Boolean(form.public_visible)} onChange={e=>setForm({...form,public_visible:e.target.checked})} /> Mostrar este producto en el catálogo</label>
+          <section className="catalog-inline-config catalog-inline-config-primary">
+            <strong>Publicación en la tienda virtual</strong>
+            <label className="check-row"><input type="checkbox" checked={Boolean(form.public_visible)} onChange={e=>setForm(current=>({...current,public_visible:e.target.checked,catalog_status:e.target.checked && current.catalog_status==='Borrador' ? 'Publicado' : (!e.target.checked ? 'Borrador' : current.catalog_status)}))} /> Mostrar este producto en el catálogo</label>
             <div className="form-split">
               <label>Estado web<select value={form.catalog_status} onChange={e=>setForm({...form,catalog_status:e.target.value})}><option>Borrador</option><option>Publicado</option><option>Oculto</option></select></label>
-              <label>Orden de aparición<input value={form.catalog_position} inputMode="numeric" onChange={e=>setForm({...form,catalog_position:e.target.value})} placeholder="999" /></label>
+              <label>Estado del precio<select value={form.price_status} onChange={e=>setForm({...form,price_status:e.target.value})}>{PRICE_STATUS_OPTIONS.map(o=><option key={o}>{o}</option>)}</select></label>
             </div>
             <label className="check-row"><input type="checkbox" checked={Boolean(form.catalog_featured)} onChange={e=>setForm({...form,catalog_featured:e.target.checked})} /> Destacar en portada</label>
+            <p className="catalog-publish-help">Para que aparezca al público: activa “Mostrar”, selecciona “Publicado” y deja el precio en “Validado”. Si el precio aún no está confirmado, guárdalo como borrador y publícalo después desde Catálogo público.</p>
           </section>
+          <details className="product-advanced-section">
+            <summary>Opciones avanzadas: margen y notas</summary>
           <div className="form-split">
-            <label>Estado del precio<select value={form.price_status} onChange={e=>setForm({...form,price_status:e.target.value})}>{PRICE_STATUS_OPTIONS.map(o=><option key={o}>{o}</option>)}</select></label>
             <label>Margen objetivo sobre costo %<input value={form.margin_target} inputMode="decimal" onChange={e=>setForm({...form,margin_target:e.target.value})} placeholder="50" /></label>
           </div>
           <div className="form-split">

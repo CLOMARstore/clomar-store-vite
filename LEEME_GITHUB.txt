@@ -1,28 +1,35 @@
-CLOMAR STORE V04.6.1 — HOTFIX SUPABASE
+CLOMAR STORE V04.6.2 — CORRECCIÓN DE PRODUCTOS, PROMOCIONES Y GALERÍA
 
-PASO 1 — ACTUALIZAR SUPABASE (OBLIGATORIO)
-1. Abre el proyecto Supabase que usa tu tienda.
-2. Entra a SQL Editor > New query.
-3. Abre supabase/fix_v046_product_discount_schema.sql.
-4. Copia todo el SQL y pulsa Run.
-5. Verifica que el resultado final muestre estas cuatro columnas:
-   image_urls
-   catalog_original_price
-   catalog_discount_percent
-   catalog_discount_active
-6. Regresa a la tienda y actualiza con Ctrl + F5.
+ORDEN OBLIGATORIO
 
-PASO 2 — ACTUALIZAR GITHUB
-1. Descomprime el ZIP.
-2. Sube el contenido del proyecto al repositorio GitHub reemplazando los archivos anteriores.
-3. Conserva en Vercel VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
-4. Espera que Vercel termine el despliegue.
+1) SUPABASE
+- Abre el proyecto Supabase usado por Clomar Store.
+- Entra a SQL Editor > New query.
+- Copia y ejecuta TODO el archivo: supabase/migrate_v0462_products_promotions_gallery.sql
+- Comprueba que la consulta final devuelva image_urls, catalog_original_price, catalog_discount_percent y catalog_discount_active.
+- Revisa el resultado de productos por store_id: el perfil y los productos deben estar asociados a la misma tienda. El script no cambia store_id de registros existentes.
 
-PASO 3 — PROBAR
-1. Entra al panel > Productos > Nuevo producto.
-2. Guarda un producto de prueba sin descuento.
-3. Edita ese producto y activa un descuento de prueba.
-4. Comprueba que el precio final y el catálogo se actualicen.
+2) GITHUB / VERCEL
+- Descomprime el ZIP.
+- Sube todo el contenido al repositorio, reemplazando la versión anterior.
+- Mantén VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.
+- No subas .env ni claves privadas.
+- Espera el despliegue y actualiza la página con Ctrl + F5.
 
-NOTA
-El SQL de GitHub no se ejecuta automáticamente en Supabase. Debes pegarlo y ejecutarlo en Supabase SQL Editor. La migración es idempotente y no elimina ni reinicia los productos existentes.
+3) AGREGAR PRODUCTOS
+- Panel > Productos > Nuevo producto.
+- Completa el nombre, precio, stock, tallas y colores.
+- Puedes dejar Código interno vacío: el sistema genera uno único.
+- Para descuento: activa “Descuento del producto”, escribe el porcentaje y revisa el precio final.
+- Para que aparezca en la tienda virtual: activa “Mostrar este producto en el catálogo”, elige Estado web “Publicado” y Estado del precio “Validado”.
+- Guarda.
+
+4) SI NO APARECE EN EL CATÁLOGO
+- Entra a Panel > Catálogo público.
+- Comprueba que el producto esté publicado y que su precio figure como Validado.
+- Revisa que el store_id del perfil coincida con el store_id de los productos.
+
+SEGURIDAD Y DATOS
+- La migración es repetible y no elimina productos, ventas, imágenes, stock ni precios.
+- No reasigna automáticamente store_id.
+- El SQL debe ejecutarse en Supabase; GitHub/Vercel no lo ejecutan por sí solos.
