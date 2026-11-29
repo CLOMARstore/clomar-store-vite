@@ -1,36 +1,41 @@
-CLOMAR STORE V04.2 — ARCHIVOS PARA GITHUB
+CLOMAR STORE V04.3 — PAQUETE PARA GITHUB
 
-CONTENIDO
-- Proyecto completo React + Vite + Supabase.
-- Inicio rediseñado con póster de marca Clomar Store, fotografía, lema, titular y botones.
-- Encabezado persistente en la tienda pública.
-- Categorías y productos destacados conectados a los productos publicados.
-- Franja comercial de ofertas y descuentos.
-- Formulario de productos con descripciones POS y web visibles y editables.
-- El POS muestra y permite buscar por la descripción operativa.
-- Edición de producto con confirmación de actualización de Supabase.
+CAMBIOS PRINCIPALES
+- Eliminación del espacio vacío superior antes del encabezado.
+- Encabezado compacto sticky con icono de marca y nombre comercial Clomar Store.
+- Póster principal más bajo y equilibrado en laptop y escritorio.
+- En móvil: header y buscador compactos, póster reducido, categorías y productos en dos columnas.
+- Menos espacio vertical entre beneficios, categorías, productos destacados y promociones.
+- Insignia de promociones sin porcentaje fijo no verificado.
+- Se conserva el módulo administrativo y la edición de productos de V04.2.
 
-INSTALACIÓN EN GITHUB
-1. Descarga y descomprime este ZIP.
-2. Sube el contenido completo de la carpeta del proyecto al repositorio GitHub de Clomar Store.
-3. Si GitHub pregunta, reemplaza los archivos existentes.
-4. Conserva las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.
-5. En Supabase → SQL Editor, ejecuta una vez:
+INSTALACIÓN EN GITHUB / VERCEL
+1. Descarga y descomprime el ZIP.
+2. Sube el contenido completo de la carpeta del proyecto al repositorio GitHub, reemplazando los archivos anteriores.
+3. Conserva en Vercel las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
+4. No subas el archivo .env con secretos.
+5. Si aún no lo ejecutaste, abre Supabase → SQL Editor y ejecuta una vez:
    supabase/update_v04_2_product_descriptions.sql
-6. En Vercel, espera el nuevo despliegue y revisa Build Logs.
+6. Vercel debe ejecutar el build y desplegar la nueva versión.
+
+¿DÓNDE EDITAR LOS PRODUCTOS?
+Panel administrativo → Productos → busca el producto → botón “Editar producto”.
+En ese formulario puedes cambiar nombre, categoría, subcategoría, marca, talla, color, precio, costo, stock, stock mínimo, imagen y las dos descripciones.
+- “Descripción del producto para POS e inventario”: aparece en el POS y sirve para búsqueda.
+- “Descripción comercial para clientes”: aparece en la ficha del catálogo público.
+Pulsa “Guardar cambios”.
+
+Para cambiar únicamente la descripción de la ficha pública: Catálogo público → producto → editar descripción para el cliente → Guardar cambios.
 
 PRUEBAS RECOMENDADAS
-- Inicio en laptop y celular: logo/wordmark, foto, botones, categorías, productos y franja promocional.
-- Catálogo: abrir una ficha y revisar su descripción pública.
-- Administración → Productos: editar un producto, cambiar descripción POS y descripción comercial, guardar y volver a abrirlo.
-- POS: buscar una palabra de la descripción y comprobar que aparece el producto.
-- Confirmar que carrito, pedidos, WhatsApp, caja e inventario siguen operativos.
-
-IMPORTANTE SOBRE PROMOCIONES
-La insignia gráfica muestra “HASTA 30%” siguiendo la referencia visual solicitada. Antes de publicar, verifica que exista una campaña real con ese descuento y que aplique a productos seleccionados; el banner no modifica automáticamente los precios del catálogo.
+- Abrir el Inicio en laptop y móvil; confirmar que no hay franja vacía antes del encabezado.
+- Desplazarse por Inicio y comprobar que el encabezado permanece arriba.
+- Comprobar que el póster no tapa los botones y que la fotografía se ve en móvil.
+- Verificar categorías, destacados, promociones, navegación inferior y carrito.
+- Editar un producto de prueba, guardar, volver a abrirlo y comprobar persistencia.
+- En POS, buscar una palabra de la descripción operativa.
 
 IMPORTANTE SOBRE VARIANTES
-Las tallas y colores se guardan en los campos size y color como listas separadas por comas. El stock sigue siendo general por producto, no por cada combinación de talla/color.
+Las tallas y colores se guardan en `size` y `color` como listas de texto separadas por comas. El stock sigue siendo general por producto; no existe stock independiente por combinación de talla y color.
 
-CONFIGURACIÓN
-No compartas claves privadas ni incluyas archivos .env con secretos en GitHub. Mantén las variables de entorno configuradas directamente en Vercel.
+La V04.3 modifica la presentación y conserva la lógica de negocio de V04.2. No reemplaza tus variables ni datos de Supabase.

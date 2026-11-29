@@ -4902,7 +4902,7 @@ function PublicCatalogApp() {
       <header className="catalog-public-header catalog-v328-header catalog-v329-header catalog-v331-header catalog-v333-header clomar-v4-header">
         <button type="button" className="catalog-v333-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={21}/> : <Menu size={21}/>}</button>
         <a className="catalog-public-brand" href="/catalogo" onClick={(e) => { e.preventDefault(); goHome(); }} aria-label="Clomar Store, inicio">
-          <img src={APP_ICON} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo-clomar-icon.png'; }} />
+          <img src={APP_ICON} alt="Clomar Store" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = '/logo-clomar-icon.png'; }} />
           <span><strong>{store?.name || 'Clomar Store'}</strong><small>Todo lo que buscas, en un solo lugar</small></span>
         </a>
         <form className="clomar-v4-header-search" role="search" aria-label="Buscar en Clomar Store"
@@ -5012,7 +5012,7 @@ function PublicCatalogApp() {
         </section>
 
         <section className="clomar-home-promo clomar-v4-flash" id="clomar-home-promo" aria-label="Ofertas flash y promociones">
-          <div className="clomar-v4-flash-burst"><span><small>HASTA</small><strong>30%</strong><small>DESCUENTO</small></span></div>
+          <div className="clomar-v4-flash-burst"><span><small>OFERTAS</small><strong>CL</strong><small>TEMPORADA</small></span></div>
           <div className="clomar-v4-flash-copy">
             <span>CLOMAR STORE · OFERTAS DE TEMPORADA</span>
             <h2>Promociones especiales para renovar tu estilo.</h2>
