@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V03.4.5 · Catálogo responsive + navegación y pedido mejorados';
+const APP_VERSION = 'V04.1 · Inicio comercial con póster + edición de variantes';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -2664,13 +2664,66 @@ function CategoryDetailSheet({ category, subcategories = [], productCountFor, on
   );
 }
 
+function splitVariantValues(value) {
+  return Array.from(new Set(String(value || '').split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean)));
+}
+
+function VariantChipsInput({ label, value, onChange, suggestions = [], placeholder = 'Escribe una opción y presiona Enter' }) {
+  const [draft, setDraft] = useState('');
+  const values = splitVariantValues(value);
+  function addValues(raw = draft) {
+    const additions = splitVariantValues(raw);
+    if (!additions.length) return;
+    const next = [...values];
+    additions.forEach(item => {
+      if (!next.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase())) next.push(item);
+    });
+    onChange(next.join(', '));
+    setDraft('');
+  }
+  function toggleSuggestion(item) {
+    const exists = values.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase());
+    const next = exists
+      ? values.filter(current => current.toLocaleLowerCase() !== item.toLocaleLowerCase())
+      : [...values, item];
+    onChange(next.join(', '));
+  }
+  function removeValue(index) {
+    onChange(values.filter((_, currentIndex) => currentIndex !== index).join(', '));
+  }
+  return (
+    <section className="variant-editor">
+      <div className="variant-editor-heading"><strong>{label}</strong><small>Selecciona sugerencias o agrega tus propias opciones.</small></div>
+      <div className="variant-chip-list">
+        {values.map((item, index) => <span className="variant-chip" key={`${item}-${index}`}>
+          {item}<button type="button" onClick={() => removeValue(index)} aria-label={`Quitar ${item}`}>×</button>
+        </span>)}
+        {!values.length && <span className="variant-empty">Aún no hay opciones agregadas.</span>}
+      </div>
+      <div className="variant-entry-row">
+        <input value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+          if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); addValues(); }
+        }} placeholder={placeholder} />
+        <button type="button" onClick={() => addValues()}>Agregar</button>
+      </div>
+      {suggestions.length > 0 && <div className="variant-suggestions" aria-label={`Sugerencias de ${label.toLowerCase()}`}>
+        {suggestions.map(item => {
+          const active = values.some(current => current.toLocaleLowerCase() === item.toLocaleLowerCase());
+          return <button type="button" key={item} className={active ? 'active' : ''} onClick={() => toggleSuggestion(item)} aria-pressed={active}>{item}</button>;
+        })}
+      </div>}
+    </section>
+  );
+}
+
 function Products({ products, reload, profile, categories = [], subcategories = [], reloadCategories }) {
-  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
+  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', image_path:'', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
   const [form, setForm] = useState(emptyForm);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState('');
   const [query, setQuery] = useState('');
   const [productPage, setProductPage] = useState(1);
   useEffect(() => {
@@ -2687,6 +2740,50 @@ function Products({ products, reload, profile, categories = [], subcategories = 
   const visibleProducts = filteredProducts.slice((safeProductPage - 1) * PRODUCT_PAGE_SIZE, safeProductPage * PRODUCT_PAGE_SIZE);
   useEffect(() => { setProductPage(1); }, [query]);
   const selectedSubcategories = subcategories.filter(c => c.parent_id === form.category_id);
+  function openNewProductForm() {
+    setEditingProductId('');
+    setForm(emptyForm);
+    setImageFile(null);
+    setPreviewUrl('');
+    setFormOpen(true);
+  }
+  function editProduct(product) {
+    const matchedCategory = categories.find(category => category.id === product.category_id || category.name === product.category);
+    const matchedSubcategory = subcategories.find(subcategory => subcategory.id === product.subcategory_id || subcategory.name === product.subcategory);
+    setEditingProductId(product.id);
+    setForm({
+      ...emptyForm,
+      code: String(product.code || ''),
+      barcode: String(product.barcode || ''),
+      name: String(product.name || ''),
+      category_id: product.category_id || matchedCategory?.id || '',
+      subcategory_id: product.subcategory_id || matchedSubcategory?.id || '',
+      category: String(product.category || matchedCategory?.name || ''),
+      subcategory: String(product.subcategory || matchedSubcategory?.name || ''),
+      brand: String(product.brand || ''),
+      size: String(product.size || ''),
+      color: String(product.color || ''),
+      description: String(product.description || ''),
+      price: String(product.price ?? ''),
+      cost: String(product.cost ?? ''),
+      stock: String(product.stock ?? 0),
+      stock_min: String(product.stock_min ?? 2),
+      image_url: String(product.image_url || ''),
+      image_path: String(product.image_path || ''),
+      price_status: product.price_status || 'Pendiente',
+      margin_target: String(product.margin_target ?? 50),
+      min_price: String(product.min_price ?? 0),
+      price_notes: String(product.price_notes || ''),
+      public_visible: Boolean(product.public_visible),
+      catalog_status: product.catalog_status || (product.public_visible ? 'Publicado' : 'Borrador'),
+      catalog_featured: Boolean(product.catalog_featured),
+      catalog_description: String(product.catalog_description || ''),
+      catalog_position: String(product.catalog_position ?? 999),
+    });
+    setImageFile(null);
+    setPreviewUrl(product.image_url || '');
+    setFormOpen(true);
+  }
   function setCategoryById(categoryId) {
     const cat = categories.find(c => c.id === categoryId);
     setForm({ ...form, category_id: categoryId, category: cat?.name || '', subcategory_id: '', subcategory: '' });
@@ -2707,7 +2804,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
   }, [imageFile, form.image_url]);
 
   async function uploadProductImage() {
-    if (!imageFile) return { image_url: form.image_url || '', image_path: '' };
+    if (!imageFile) return { image_url: form.image_url || '', image_path: form.image_path || '' };
     const storeId = profile?.store_id || DEFAULT_STORE_ID;
     const filePath = `${storeId}/${Date.now()}-${cleanFileName(imageFile.name)}`;
     const { error: uploadError } = await supabase.storage
@@ -2755,20 +2852,30 @@ function Products({ products, reload, profile, categories = [], subcategories = 
         price_updated_by: profile?.id || null,
         stock: asNum(form.stock),
         stock_min: asNum(form.stock_min),
-        status: 'Activo',
-        active: true,
         image_url: imageData.image_url,
         image_path: imageData.image_path,
-        store_id: profile?.store_id || DEFAULT_STORE_ID,
-        created_by: profile?.id || null,
       };
-      const { error } = await supabase.from('products').insert(payload);
-      if (error) throw error;
+      const storeId = profile?.store_id || DEFAULT_STORE_ID;
+      const wasEditing = Boolean(editingProductId);
+      if (wasEditing) {
+        const { error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', storeId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('products').insert({
+          ...payload,
+          status: 'Activo',
+          active: true,
+          store_id: storeId,
+          created_by: profile?.id || null,
+        });
+        if (error) throw error;
+      }
       setForm(emptyForm);
+      setEditingProductId('');
       setImageFile(null);
       setPreviewUrl('');
-      reload();
-      alert('Producto guardado correctamente.');
+      await reload?.();
+      alert(wasEditing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.');
       setFormOpen(false);
     } catch (error) {
       alert(error.message || 'No se pudo guardar el producto.');
@@ -2787,15 +2894,15 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     <div className="page products-page">
       <div className="hero compact-hero"><h1>📦 Productos con imágenes</h1><p>Crea artículos visuales con marca, talla, color, código de barras y foto.</p></div>
       <div className="mobile-page-actions">
-        <button type="button" className="primary-btn" onClick={() => setFormOpen(true)}>+ Nuevo producto</button>
+        <button type="button" className="primary-btn" onClick={openNewProductForm}>+ Nuevo producto</button>
         <span>{filteredProducts.length} producto(s)</span>
       </div>
       <div className="two-col product-admin-layout">
-        {formOpen && <div className="product-modal-backdrop" role="dialog" aria-modal="true" aria-label="Nuevo producto" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}>
+        {formOpen && <div className="product-modal-backdrop" role="dialog" aria-modal="true" aria-label={editingProductId ? 'Editar producto' : 'Nuevo producto'} onMouseDown={(event) => { if (event.target === event.currentTarget) { setFormOpen(false); setEditingProductId(''); } }}>
         <form className="card form-grid product-form-sheet form-open" onSubmit={save} onMouseDown={(event) => event.stopPropagation()}>
           <header className="product-modal-head">
-            <div><span className="eyebrow">Registro de catálogo e inventario</span><h3>Nuevo producto</h3><p>Complete lo esencial primero. Las opciones avanzadas quedan al final.</p></div>
-            <button className="product-modal-close" type="button" aria-label="Cerrar ventana de nuevo producto" title="Cerrar" onClick={() => setFormOpen(false)}>×</button>
+            <div><span className="eyebrow">Registro de catálogo e inventario</span><h3>{editingProductId ? 'Editar producto' : 'Nuevo producto'}</h3><p>Actualiza los datos comerciales, el stock y las variantes disponibles.</p></div>
+            <button className="product-modal-close" type="button" aria-label={editingProductId ? 'Cerrar edición de producto' : 'Cerrar ventana de nuevo producto'} title="Cerrar" onClick={() => { setFormOpen(false); setEditingProductId(''); }}>×</button>
           </header>
           <div className="image-uploader">
             <div className="image-preview-box">
@@ -2803,7 +2910,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
               <small>{previewUrl ? 'Vista previa de imagen' : 'Sin imagen cargada'}</small>
             </div>
             <label>Subir imagen del producto<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImageFile(e.target.files?.[0] || null)} /></label>
-            <label>O pegar URL pública de imagen<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value}); }} placeholder="https://..." /></label>
+            <label>O pegar URL pública de imagen<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value,image_path:''}); }} placeholder="https://..." /></label>
           </div>
           <div className="form-split">
             <label>Código interno<input value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="0004" /></label>
@@ -2825,9 +2932,9 @@ function Products({ products, reload, profile, categories = [], subcategories = 
             </label>
           </div>
           <label>Marca<input value={form.brand} onChange={e=>setForm({...form,brand:e.target.value})} placeholder="Marca" /></label>
-          <div className="form-split">
-            <label>Talla<input value={form.size} onChange={e=>setForm({...form,size:e.target.value})} placeholder="S, M, L, 38, 40" /></label>
-            <label>Color<input value={form.color} onChange={e=>setForm({...form,color:e.target.value})} placeholder="Negro, rosa, azul" /></label>
+          <div className="variant-editor-grid">
+            <VariantChipsInput label="Tallas disponibles" value={form.size} onChange={value=>setForm(current=>({...current,size:value}))} suggestions={['XS','S','M','L','XL','XXL','36','37','38','39','40','41','42','43','44','45']} placeholder="Ej.: 46, 2 años, Única" />
+            <VariantChipsInput label="Colores disponibles" value={form.color} onChange={value=>setForm(current=>({...current,color:value}))} suggestions={['Negro','Blanco','Azul','Rojo','Gris','Beige','Rosado','Verde','Marrón']} placeholder="Ej.: Azul marino, Humo, Multicolor" />
           </div>
           <div className="form-split product-core-price-row">
             <label>Precio de venta<input value={form.price} inputMode="decimal" onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" /></label>
@@ -2860,7 +2967,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
           </div>
           <label>Nota de precio<input value={form.price_notes} onChange={e=>setForm({...form,price_notes:e.target.value})} placeholder="Ej.: falta confirmar precio real con proveedor" /></label>
           </details>
-          <footer className="product-modal-actions"><button type="button" className="secondary-btn" onClick={() => setFormOpen(false)}>Cancelar</button><button className="primary-btn" disabled={saving}>{saving ? 'Guardando...' : 'Guardar producto'}</button></footer>
+          <footer className="product-modal-actions"><button type="button" className="secondary-btn" onClick={() => { setFormOpen(false); setEditingProductId(''); }}>Cancelar</button><button className="primary-btn" disabled={saving}>{saving ? 'Guardando...' : editingProductId ? 'Guardar cambios' : 'Guardar producto'}</button></footer>
         </form>
         </div>}
         <section className="card compact-card product-list-panel">
@@ -2879,6 +2986,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
                 <div className="product-card-actions">
                   <b>{money(p.price)}</b>
                   <small>Stock {asNum(p.stock)}</small>
+                  <button type="button" className="secondary-btn edit-product-btn" onClick={()=>editProduct(p)}>Editar producto</button>
                   <button type="button" className="secondary-btn" onClick={()=>deactivateProduct(p)}>Desactivar</button>
                 </div>
               </div>
@@ -4828,39 +4936,20 @@ function PublicCatalogApp() {
       </header>
 
       {activeSection === 'home' && <>
-        <section className="clomar-home-hero" aria-label="Bienvenida a Clomar Store">
+        <section className="clomar-home-hero clomar-home-hero-poster" aria-label="Bienvenida a Clomar Store">
+          <div className="clomar-home-poster-image" aria-hidden="true" />
           <div className="clomar-home-hero-copy">
             <span className="clomar-home-eyebrow"><Sparkles size={15}/> CLOMAR STORE · NUEVA TEMPORADA</span>
-            <h1>Tu estilo,<br/>tu personalidad,<br/><em>tu tienda.</em></h1>
-            <p>Ropa, calzado y accesorios para cada día. Encuentra variedad, calidad y opciones para todos los estilos en un solo lugar.</p>
+            <h1>TU ESTILO,<br/>TU PERSONALIDAD,<br/><em>TU TIENDA.</em></h1>
+            <p>Ropa, calzado y accesorios con la mejor calidad, variedad y precio.</p>
             <div className="clomar-home-hero-actions">
               <button type="button" className="clomar-home-primary" onClick={goToAllProducts}><ShoppingBag size={18}/> Explorar catálogo <ChevronRight size={18}/></button>
-              <button type="button" className="clomar-home-secondary" onClick={goToFeatured}><Sparkles size={17}/> Ver destacados</button>
+              <button type="button" className="clomar-home-secondary" onClick={() => window.setTimeout(() => scrollCatalogTo('clomar-home-promo'), 70)}><Sparkles size={17}/> Ver promociones</button>
             </div>
             <div className="clomar-home-hero-points">
               <span><ShieldCheck size={15}/> Compra con confianza</span>
               <span><MessageCircle size={15}/> Atención por WhatsApp</span>
             </div>
-          </div>
-          <div className="clomar-home-hero-showcase" aria-label="Selección de productos Clomar Store">
-            <div className="clomar-home-showcase-orbit clomar-home-showcase-orbit-one" />
-            <div className="clomar-home-showcase-orbit clomar-home-showcase-orbit-two" />
-            <div className="clomar-home-showcase-main-card">
-              <span className="clomar-home-showcase-label">SELECCIÓN CLOMAR</span>
-              <div className="clomar-home-showcase-main-image">
-                <img src={homeFeaturedProducts[0]?.image_url || APP_ICON} alt={homeFeaturedProducts[0]?.name || 'Producto destacado Clomar Store'} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
-              </div>
-              <div className="clomar-home-showcase-main-copy">
-                <span>{homeFeaturedProducts[0]?.category || 'Ropa · Calzado · Accesorios'}</span>
-                <strong>{homeFeaturedProducts[0]?.name || 'Encuentra tu próximo favorito'}</strong>
-                {homeFeaturedProducts[0] && <b>{money(homeFeaturedProducts[0].price)}</b>}
-              </div>
-            </div>
-            {homeFeaturedProducts.slice(1, 3).map((product, index) => <button type="button" key={product.id} className={`clomar-home-float-card clomar-home-float-card-${index + 1}`} onClick={() => selectProduct(product)} aria-label={`Ver ${product.name}`}>
-              <img src={product.image_url || APP_ICON} alt="" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
-              <span>{product.category || 'Clomar Store'}</span>
-            </button>)}
-            <div className="clomar-home-showcase-stamp"><span>CL</span><small>ESTILO<br/>PARA TODOS</small></div>
           </div>
         </section>
 
@@ -5074,7 +5163,9 @@ function PublicCatalogApp() {
             <p>{selected.category || 'General'}</p>
             <h2>{selected.name}</h2>
             <strong>{money(selected.price)}</strong>
-            <div className="catalog-detail-specs">{selected.brand && <span>Marca: {selected.brand}</span>}{selected.color && <span>Color: {selected.color}</span>}{selected.size && <span>Talla: {selected.size}</span>}{selected.code && <span>Código: {selected.code}</span>}</div>
+            <div className="catalog-detail-specs">{selected.brand && <span>Marca: {selected.brand}</span>}{selected.code && <span>Código: {selected.code}</span>}</div>
+            {selected.size && <div className="catalog-detail-variant-block"><small>Tallas disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.size).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
+            {selected.color && <div className="catalog-detail-variant-block"><small>Colores disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.color).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
             <p className="catalog-detail-description">{selected.catalog_description || selected.description || 'Consulta disponibilidad y detalles por WhatsApp.'}</p>
             <div className="catalog-detail-actions"><button className="secondary-btn" type="button" onClick={()=>consultProduct(selected)}>Consultar por WhatsApp</button><button className="primary-btn" type="button" disabled={!canOrder(selected)} onClick={()=>{addToCart(selected); closeProduct(); setCartOpen(true);}}>{canOrder(selected)?'Agregar al pedido':'Agotado'}</button></div>
           </div>

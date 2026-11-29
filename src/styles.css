@@ -8148,3 +8148,297 @@ body.clomar-public-catalog #root {
  .clomar-v4-shell .clomar-home-product-card,.clomar-v4-shell .clomar-home-showcase-main-card,.clomar-v4-shell .clomar-home-showcase-orbit-one{animation:none!important;transition:none!important}
 }
 /* FIN CLOMAR HOME V04.0 */
+
+/* ==========================================================
+   CLOMAR STORE V04.1 — PÓSTER COMERCIAL + EDICIÓN DE VARIANTES
+   ========================================================== */
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster {
+  position: relative !important;
+  isolation: isolate !important;
+  display: block !important;
+  width: min(calc(100% - 52px), 1600px) !important;
+  max-width: 1600px !important;
+  min-height: clamp(380px, 29vw, 470px) !important;
+  margin: 14px auto 0 !important;
+  padding: clamp(34px, 4vw, 62px) clamp(28px, 4vw, 64px) !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255,255,255,.18) !important;
+  border-radius: 25px !important;
+  background: linear-gradient(112deg,#071a36 0%,#10284c 62%,#152e53 100%) !important;
+  box-shadow: 0 22px 52px rgba(8,28,55,.2) !important;
+  grid-template-columns: none !important;
+  gap: 0 !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster::before,
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster::after {
+  content: none !important;
+  display: none !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-poster-image {
+  position: absolute !important;
+  z-index: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 69% !important;
+  pointer-events: none !important;
+  background-image: linear-gradient(90deg,rgba(7,26,54,.92) 0%,rgba(7,26,54,.48) 17%,rgba(7,26,54,.04) 43%,rgba(7,26,54,.02) 100%),url('/clomar-home-hero.webp') !important;
+  background-size: 100% 100%,cover !important;
+  background-position: center,center 34% !important;
+  background-repeat: no-repeat !important;
+  opacity: 1 !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy {
+  position: relative !important;
+  z-index: 2 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  width: min(58%,720px) !important;
+  max-width: 720px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  color: #fff !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-eyebrow {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 0 16px !important;
+  padding: 7px 12px !important;
+  border: 1px solid rgba(255,210,95,.32) !important;
+  border-radius: 999px !important;
+  background: rgba(255,255,255,.08) !important;
+  color: #ffd66b !important;
+  font-size: 10px !important;
+  font-weight: 950 !important;
+  letter-spacing: .12em !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1 {
+  max-width: 740px !important;
+  margin: 0 !important;
+  color: #fff !important;
+  font-size: clamp(40px,4.5vw,68px) !important;
+  font-weight: 1000 !important;
+  line-height: .96 !important;
+  letter-spacing: -.055em !important;
+  text-transform: uppercase !important;
+  text-wrap: balance !important;
+  text-shadow: 0 3px 20px rgba(0,0,0,.14) !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1 em {
+  color: #ffd24f !important;
+  font-style: normal !important;
+  text-shadow: 0 5px 24px rgba(255,190,45,.18) !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy > p {
+  max-width: 570px !important;
+  margin: 17px 0 0 !important;
+  color: #e5edf8 !important;
+  font-size: clamp(13px,1.15vw,16px) !important;
+  line-height: 1.55 !important;
+  font-weight: 550 !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  margin-top: 23px !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions button {
+  min-height: 49px !important;
+  padding: 0 19px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 950 !important;
+  box-shadow: 0 10px 24px rgba(0,0,0,.16) !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-primary {
+  border: 1px solid rgba(255,255,255,.12) !important;
+  color: #fff !important;
+  background: linear-gradient(110deg,#f0445d,#d92748) !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-secondary {
+  border: 1px solid rgba(255,207,76,.78) !important;
+  color: #ffdb73 !important;
+  background: rgba(7,25,50,.48) !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-points {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 17px !important;
+  margin-top: 20px !important;
+  color: #d8e3f2 !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-points span {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-points svg { color: #ffd04b !important; }
+
+/* Beneficios y contenido con proporciones coherentes con el póster */
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits {
+  width: min(calc(100% - 100px), 1460px) !important;
+  min-height: 70px !important;
+  margin-top: -18px !important;
+  margin-bottom: 22px !important;
+  padding: 7px 16px !important;
+  border-radius: 18px !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-featured {
+  width: min(calc(100% - 100px), 1460px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.clomar-v4-shell.catalog-v337-home-view .clomar-home-category-card > img { object-fit: cover !important; }
+
+/* Edición de producto: tallas y colores como opciones múltiples */
+.variant-editor-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  gap: 12px !important;
+  align-items: start !important;
+  margin: 4px 0 8px !important;
+}
+.variant-editor {
+  display: grid !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+  padding: 13px !important;
+  border: 1px solid #e3eaf3 !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg,#fff,#f8fafc) !important;
+}
+.variant-editor-heading { display: grid !important; gap: 3px !important; }
+.variant-editor-heading strong { color: #172d4d !important; font-size: 13px !important; font-weight: 950 !important; }
+.variant-editor-heading small { color: #74849a !important; font-size: 10px !important; line-height: 1.35 !important; }
+.variant-chip-list { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 6px !important; min-height: 29px !important; }
+.variant-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 27px !important;
+  padding: 3px 7px 3px 10px !important;
+  border: 1px solid #dbe6f3 !important;
+  border-radius: 999px !important;
+  background: #eef4fb !important;
+  color: #1d365b !important;
+  font-size: 11px !important;
+  font-weight: 850 !important;
+}
+.variant-chip button {
+  display: grid !important;
+  place-items: center !important;
+  width: 18px !important;
+  height: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  color: #8b2537 !important;
+  background: #fff !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+.variant-empty { color: #94a3b8 !important; font-size: 11px !important; }
+.variant-entry-row { display: grid !important; grid-template-columns: minmax(0,1fr) auto !important; gap: 6px !important; }
+.variant-entry-row input { min-width: 0 !important; min-height: 38px !important; padding: 8px 10px !important; border: 1px solid #d9e2ee !important; border-radius: 10px !important; background: #fff !important; font-size: 12px !important; }
+.variant-entry-row button {
+  min-height: 38px !important;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  color: #fff !important;
+  background: #1c3763 !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  cursor: pointer !important;
+}
+.variant-suggestions { display: flex !important; flex-wrap: wrap !important; gap: 5px !important; }
+.variant-suggestions button {
+  min-height: 25px !important;
+  padding: 3px 8px !important;
+  border: 1px solid #e1e8f0 !important;
+  border-radius: 999px !important;
+  color: #52647b !important;
+  background: #fff !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+}
+.variant-suggestions button.active { border-color: #e4b83d !important; color: #172d4d !important; background: #fff2bd !important; }
+.product-card-item { grid-template-columns: 76px minmax(0,1fr) 176px !important; }
+.product-card-actions { align-items: stretch !important; text-align: right !important; }
+.product-card-actions .edit-product-btn { border-color: #e7c45d !important; color: #172d4d !important; background: #fff6d9 !important; font-weight: 900 !important; }
+.product-card-actions .edit-product-btn:hover { background: #ffedb0 !important; }
+.catalog-v337-detail-content .catalog-detail-variant-block { display: grid !important; gap: 6px !important; }
+.catalog-v337-detail-content .catalog-detail-variant-block > small { color: #64748b !important; font-size: 11px !important; font-weight: 900 !important; text-transform: uppercase !important; letter-spacing: .06em !important; }
+.catalog-v337-detail-content .catalog-detail-variant-chips { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+.catalog-v337-detail-content .catalog-detail-variant-chips span { display: inline-flex !important; align-items: center !important; min-height: 29px !important; padding: 5px 10px !important; border: 1px solid #e1e8f1 !important; border-radius: 999px !important; color: #203858 !important; background: #f4f7fb !important; font-size: 11px !important; font-weight: 850 !important; }
+
+@media (max-width: 1100px) {
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster { min-height: 390px !important; padding: 32px 34px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-poster-image { width: 72% !important; background-position: center,60% 37% !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy { width: 61% !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1 { font-size: clamp(38px,4.8vw,56px) !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits,
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-featured { width: calc(100% - 54px) !important; }
+}
+@media (max-width: 900px) {
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster {
+    width: calc(100% - 22px) !important;
+    min-height: 540px !important;
+    margin-top: 10px !important;
+    padding: 25px 20px 18px !important;
+    border-radius: 21px !important;
+  }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-poster-image {
+    top: auto !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 57% !important;
+    background-image: linear-gradient(180deg,#071a36 0%,rgba(7,26,54,.78) 12%,rgba(7,26,54,.08) 44%,rgba(7,26,54,.08) 100%),url('/clomar-home-hero.webp') !important;
+    background-size: 100% 100%,cover !important;
+    background-position: center,center 31% !important;
+  }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy { width: 100% !important; max-width: 100% !important; justify-content: flex-start !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-eyebrow { margin-bottom: 11px !important; font-size: 8px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1 { max-width: 100% !important; font-size: clamp(34px,7.8vw,49px) !important; line-height: .98 !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy > p { max-width: 590px !important; margin-top: 11px !important; font-size: 12px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions { margin-top: 15px !important; gap: 8px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions button { min-height: 42px !important; padding: 0 13px !important; font-size: 10px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-points { display: none !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-benefits,
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-categories,
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-featured { width: calc(100% - 22px) !important; }
+  .variant-editor-grid { grid-template-columns: 1fr !important; }
+  .product-card-item { grid-template-columns: 58px minmax(0,1fr) !important; }
+  .product-card-actions { grid-column: 1 / -1 !important; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 7px !important; text-align: left !important; }
+  .product-card-actions > b { align-self: center !important; }
+  .product-card-actions > small { align-self: center !important; }
+  .product-card-actions button { min-height: 38px !important; }
+}
+@media (max-width: 520px) {
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster { min-height: 520px !important; padding: 21px 16px 14px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy h1 { font-size: clamp(31px,8.7vw,39px) !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-copy > p { font-size: 11px !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions { display: flex !important; flex-wrap: wrap !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-actions button { flex: 1 1 145px !important; min-width: 0 !important; }
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-poster-image { height: 54% !important; background-position: center,58% 31% !important; }
+  .product-card-actions { grid-template-columns: 1fr 1fr !important; }
+  .variant-editor { padding: 11px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clomar-v4-shell.catalog-v337-home-view .clomar-home-hero-poster,
+  .variant-chip,
+  .variant-suggestions button { transition: none !important; }
+}
+/* FIN CLOMAR STORE V04.1 */
