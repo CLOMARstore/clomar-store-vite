@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V04.5 · Recuperación de productos + encabezado alineado';
+const APP_VERSION = 'V04.6.1 · Corrección de esquema Supabase';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -2972,7 +2972,16 @@ function Products({ products, reload, profile, storeId, loadError = '', usedStor
       alert(wasEditing ? 'Producto actualizado correctamente.' : 'Producto guardado correctamente.');
       setFormOpen(false);
     } catch (error) {
-      alert(error.message || 'No se pudo guardar el producto.');
+      console.error('Error al guardar producto:', error);
+      const message = String(error?.message || '');
+      const schemaText = `${error?.code || ''} ${message}`;
+      const missingCatalogSchema = /PGRST204|schema cache|could not find.*column|column.*does not exist/i.test(schemaText)
+        && /catalog_discount_active|catalog_discount_percent|catalog_original_price|image_urls/i.test(message);
+      if (missingCatalogSchema) {
+        alert('Falta actualizar el esquema de Supabase para promociones y galería. Abre Supabase → SQL Editor y ejecuta supabase/fix_v046_product_discount_schema.sql. Luego recarga Clomar Store y vuelve a guardar. No necesitas borrar ni volver a crear el producto.');
+      } else {
+        alert(message || 'No se pudo guardar el producto.');
+      }
     } finally {
       setSaving(false);
     }

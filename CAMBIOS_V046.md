@@ -22,3 +22,6 @@
 
 ## Migraciones y datos
 No se requiere SQL nuevo. Esta actualización es de presentación y comportamiento del catálogo. No modifica registros, inventario, tienda ni relaciones de Supabase.
+
+## Nota posterior — V04.6.1
+La corrección visual V04.6 no ejecutaba migraciones de Supabase. El editor de promociones requiere las columnas incorporadas en V04.4/V04.5. Se añadió `supabase/fix_v046_product_discount_schema.sql` para crearlas de forma idempotente y recargar la caché PostgREST. Ejecutar este SQL en Supabase antes de guardar productos con promociones.

@@ -1,40 +1,34 @@
-# Clomar Store V04.6
+# Clomar Store V04.6.1
 
-Tienda virtual y punto de venta construidos con React, Vite y Supabase.
+Hotfix de compatibilidad entre el editor de productos y el esquema Supabase.
 
-## Correcciones V04.6
-- Se eliminó la franja fija de categorías y búsqueda del catálogo de escritorio. Ahora forma parte del flujo normal de la página y no se desplaza por separado del contenido.
-- Se retiró el `backdrop-filter` de los controles flotantes que podía producir bandas borrosas sobre las fotografías.
-- La barra de ordenamiento, el contador y la información de resultados permanecen en el flujo normal; no cubren imágenes, nombres ni precios.
-- El panel de filtros de escritorio usa `position: sticky` dentro de su columna, debajo del encabezado principal, sin superponerse a las tarjetas.
-- Se desactivó el zoom artificial de las imágenes del catálogo para conservar su nitidez y mostrar el producto completo.
-- Se conserva el comportamiento móvil de V04.5: encabezado compacto, filtros en panel emergente y navegación inferior.
-- Se conservan las funciones de productos, galería, URLs adicionales, variantes, descripciones y promociones de versiones anteriores.
+## Error atendido
 
-## Instalación
+`PGRST204: Could not find the 'catalog_discount_active' column of 'products' in the schema cache`.
+
+## Antes de probar el editor
+
+Ejecutar obligatoriamente en Supabase → SQL Editor el archivo:
+
+`supabase/fix_v046_product_discount_schema.sql`
+
+El script agrega de forma segura las columnas que requiere el editor, incluidas galería y promociones, actualiza la función de metadatos públicos y solicita a PostgREST recargar su esquema. Al final muestra una consulta de verificación.
+
+> Importante: subir un archivo SQL a GitHub no lo ejecuta en Supabase.
+
+## Instalación del frontend
+
 ```bash
 npm ci
-npm run dev
+npm run build
 ```
 
-## Variables de entorno
-Configurar en `.env` local y en Vercel (no subir claves a GitHub):
-```env
-VITE_SUPABASE_URL=tu_url_de_supabase
-VITE_SUPABASE_ANON_KEY=tu_clave_anon
-```
+Publicar el proyecto en GitHub/Vercel conservando las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. No subir `.env`.
 
-## Migraciones Supabase
-No se requiere una migración SQL nueva para los ajustes visuales V04.6. Si todavía no se aplicaron los cambios de datos de V04.2, V04.4 y V04.5, consultar los scripts incluidos en `supabase/` y aplicarlos en el orden indicado en los README de esas versiones.
+## Verificación funcional
 
-## Edición de productos
-Panel administrativo → **Productos → Editar producto**. Las funciones previas permiten editar imágenes, URLs adicionales, descripciones, marca, talla, color, precios, descuentos y stock.
-
-## Publicación
-1. Descomprimir el ZIP.
-2. Subir el contenido del proyecto al repositorio GitHub, reemplazando la versión anterior.
-3. Confirmar que las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` estén configuradas en Vercel.
-4. Ejecutar `npm ci` y `npm run build` localmente o dejar que Vercel compile el proyecto.
-5. Revisar el catálogo en escritorio y móvil después del despliegue.
-
-No se modifican datos ni relaciones `store_id` en Supabase en esta versión.
+- Crear un producto sin descuento.
+- Editar el producto y activar un descuento.
+- Verificar el precio regular tachado y el precio final.
+- Agregar más de una URL de imagen y comprobar la galería.
+- Confirmar que los productos existentes conservan sus datos.

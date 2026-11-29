@@ -1,9 +1,28 @@
-CLOMAR STORE V04.5 — PAQUETE GITHUB
+CLOMAR STORE V04.6.1 — HOTFIX SUPABASE
 
-1. Descomprime el ZIP y sube todos los archivos al repositorio GitHub.
-2. En Supabase SQL Editor, ejecuta las migraciones V04.2, V04.4 y V04.5 si aún no están aplicadas.
-3. Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.
-4. Ejecuta npm ci y npm run build.
-5. Publica el despliegue en Vercel.
+PASO 1 — ACTUALIZAR SUPABASE (OBLIGATORIO)
+1. Abre el proyecto Supabase que usa tu tienda.
+2. Entra a SQL Editor > New query.
+3. Abre supabase/fix_v046_product_discount_schema.sql.
+4. Copia todo el SQL y pulsa Run.
+5. Verifica que el resultado final muestre estas cuatro columnas:
+   image_urls
+   catalog_original_price
+   catalog_discount_percent
+   catalog_discount_active
+6. Regresa a la tienda y actualiza con Ctrl + F5.
 
-CAMBIOS: carga administrativa de productos más tolerante, diagnóstico de store_id y alineación de barra fija del catálogo en escritorio.
+PASO 2 — ACTUALIZAR GITHUB
+1. Descomprime el ZIP.
+2. Sube el contenido del proyecto al repositorio GitHub reemplazando los archivos anteriores.
+3. Conserva en Vercel VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
+4. Espera que Vercel termine el despliegue.
+
+PASO 3 — PROBAR
+1. Entra al panel > Productos > Nuevo producto.
+2. Guarda un producto de prueba sin descuento.
+3. Edita ese producto y activa un descuento de prueba.
+4. Comprueba que el precio final y el catálogo se actualicen.
+
+NOTA
+El SQL de GitHub no se ejecuta automáticamente en Supabase. Debes pegarlo y ejecutarlo en Supabase SQL Editor. La migración es idempotente y no elimina ni reinicia los productos existentes.
