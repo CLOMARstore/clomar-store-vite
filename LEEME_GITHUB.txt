@@ -1,41 +1,27 @@
-CLOMAR STORE V04.3 — PAQUETE PARA GITHUB
+CLOMAR STORE V04.4 — INSTALACIÓN
 
-CAMBIOS PRINCIPALES
-- Eliminación del espacio vacío superior antes del encabezado.
-- Encabezado compacto sticky con icono de marca y nombre comercial Clomar Store.
-- Póster principal más bajo y equilibrado en laptop y escritorio.
-- En móvil: header y buscador compactos, póster reducido, categorías y productos en dos columnas.
-- Menos espacio vertical entre beneficios, categorías, productos destacados y promociones.
-- Insignia de promociones sin porcentaje fijo no verificado.
-- Se conserva el módulo administrativo y la edición de productos de V04.2.
+1. Descomprima el ZIP.
+2. Suba/reemplace el contenido del repositorio GitHub con los archivos de esta carpeta.
+3. En Supabase > SQL Editor ejecute, en orden:
+   - supabase/update_v04_2_product_descriptions.sql (si aún no fue aplicado)
+   - supabase/update_v04_4_gallery_promotions.sql
+4. En Vercel confirme VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
+5. Ejecute npm ci y npm run build; luego despliegue.
 
-INSTALACIÓN EN GITHUB / VERCEL
-1. Descarga y descomprime el ZIP.
-2. Sube el contenido completo de la carpeta del proyecto al repositorio GitHub, reemplazando los archivos anteriores.
-3. Conserva en Vercel las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
-4. No subas el archivo .env con secretos.
-5. Si aún no lo ejecutaste, abre Supabase → SQL Editor y ejecuta una vez:
-   supabase/update_v04_2_product_descriptions.sql
-6. Vercel debe ejecutar el build y desplegar la nueva versión.
+EDICIÓN DE PRODUCTOS
+Panel administrativo > Productos > buscar producto > Editar producto.
+- Imagen principal: archivo o URL pública.
+- URLs adicionales: una URL https:// por línea.
+- Precio regular: precio anterior.
+- Activar descuento: ingrese porcentaje de 1 a 90.
+- El precio final calculado se guarda en products.price y se aplica al POS y al catálogo.
+- Las descripciones POS y comercial se editan en el mismo formulario.
 
-¿DÓNDE EDITAR LOS PRODUCTOS?
-Panel administrativo → Productos → busca el producto → botón “Editar producto”.
-En ese formulario puedes cambiar nombre, categoría, subcategoría, marca, talla, color, precio, costo, stock, stock mínimo, imagen y las dos descripciones.
-- “Descripción del producto para POS e inventario”: aparece en el POS y sirve para búsqueda.
-- “Descripción comercial para clientes”: aparece en la ficha del catálogo público.
-Pulsa “Guardar cambios”.
+EJEMPLO
+S/ 300.00 con 40% de descuento = S/ 180.00. Ahorro: S/ 120.00.
 
-Para cambiar únicamente la descripción de la ficha pública: Catálogo público → producto → editar descripción para el cliente → Guardar cambios.
-
-PRUEBAS RECOMENDADAS
-- Abrir el Inicio en laptop y móvil; confirmar que no hay franja vacía antes del encabezado.
-- Desplazarse por Inicio y comprobar que el encabezado permanece arriba.
-- Comprobar que el póster no tapa los botones y que la fotografía se ve en móvil.
-- Verificar categorías, destacados, promociones, navegación inferior y carrito.
-- Editar un producto de prueba, guardar, volver a abrirlo y comprobar persistencia.
-- En POS, buscar una palabra de la descripción operativa.
-
-IMPORTANTE SOBRE VARIANTES
-Las tallas y colores se guardan en `size` y `color` como listas de texto separadas por comas. El stock sigue siendo general por producto; no existe stock independiente por combinación de talla y color.
-
-La V04.3 modifica la presentación y conserva la lógica de negocio de V04.2. No reemplaza tus variables ni datos de Supabase.
+IMPORTANTE
+- No suba .env ni secretos a GitHub.
+- Las imágenes URL deben ser accesibles públicamente.
+- El inventario por talla/color aún no es independiente.
+- Verifique la compilación y la conexión Supabase antes de publicar producción.

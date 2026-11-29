@@ -135,7 +135,19 @@ const inferDocumentType = (value = '') => {
 };
 const cleanDocument = (value = '') => String(value || '').replace(/[^0-9A-Za-z-]/g, '');
 const logoSrc = (store) => store?.logo_url || APP_ICON;
-const productImageSrc = (product) => product?.image_url || APP_ICON;
+const productGalleryImages = (product) => {
+  const candidates = [product?.image_url, ...(Array.isArray(product?.image_urls) ? product.image_urls : [])];
+  return [...new Set(candidates.map(value => String(value || '').trim()).filter(value => /^https?:\/\//i.test(value)))];
+};
+const productImageSrc = (product) => productGalleryImages(product)[0] || APP_ICON;
+const productDiscountInfo = (product) => {
+  const current = Math.max(0, asNum(product?.price));
+  const original = Math.max(0, asNum(product?.catalog_original_price));
+  const enabled = Boolean(product?.catalog_discount_active) && original > current && current > 0;
+  const percent = enabled ? (Number(product?.catalog_discount_percent) > 0 ? Number(product.catalog_discount_percent) : (1 - current / original) * 100) : 0;
+  return { active: enabled, current, original, percent, savings: enabled ? original - current : 0 };
+};
+const splitImageUrls = (value = '') => [...new Set(String(value || '').split(/\r?\n/).map(url => url.trim()).filter(url => /^https?:\/\//i.test(url)))];
 
 const CODE128_PATTERNS = [
   '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'
@@ -949,7 +961,7 @@ function useProducts(profile) {
     setLoading(true);
     const { data, error } = await supabase
       .from('products')
-      .select('id,code,name,category,subcategory,category_id,subcategory_id,price,cost,stock,stock_min,status,store_id,image_url,image_path,brand,size,color,description,barcode,active,price_status,margin_target,min_price,price_notes,price_updated_at,price_updated_by,public_visible,catalog_status,catalog_featured,catalog_description,catalog_position,catalog_updated_at')
+      .select('id,code,name,category,subcategory,category_id,subcategory_id,price,cost,stock,stock_min,status,store_id,image_url,image_path,image_urls,catalog_original_price,catalog_discount_percent,catalog_discount_active,brand,size,color,description,barcode,active,price_status,margin_target,min_price,price_notes,price_updated_at,price_updated_by,public_visible,catalog_status,catalog_featured,catalog_description,catalog_position,catalog_updated_at')
       .eq('status', 'Activo')
       .eq('active', true)
       .eq('store_id', profile?.store_id || DEFAULT_STORE_ID)
@@ -2717,7 +2729,7 @@ function VariantChipsInput({ label, value, onChange, suggestions = [], placehold
 }
 
 function Products({ products, reload, profile, categories = [], subcategories = [], reloadCategories }) {
-  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', image_path:'', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
+  const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', image_path:'', image_urls:'', catalog_discount_active:false, catalog_discount_percent:'0', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
   const [form, setForm] = useState(emptyForm);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -2740,6 +2752,11 @@ function Products({ products, reload, profile, categories = [], subcategories = 
   const visibleProducts = filteredProducts.slice((safeProductPage - 1) * PRODUCT_PAGE_SIZE, safeProductPage * PRODUCT_PAGE_SIZE);
   useEffect(() => { setProductPage(1); }, [query]);
   const selectedSubcategories = subcategories.filter(c => c.parent_id === form.category_id);
+  const regularPricePreview = Math.max(0, asNum(form.price));
+  const discountPercentPreview = Math.max(0, Math.min(90, asNum(form.catalog_discount_percent)));
+  const effectivePricePreview = form.catalog_discount_active
+    ? Math.round(regularPricePreview * (1 - discountPercentPreview / 100) * 100) / 100
+    : regularPricePreview;
   function openNewProductForm() {
     setEditingProductId('');
     setForm(emptyForm);
@@ -2764,12 +2781,15 @@ function Products({ products, reload, profile, categories = [], subcategories = 
       size: String(product.size || ''),
       color: String(product.color || ''),
       description: String(product.description || ''),
-      price: String(product.price ?? ''),
+      price: String(product.catalog_discount_active && asNum(product.catalog_original_price) > 0 ? product.catalog_original_price : (product.price ?? '')),
       cost: String(product.cost ?? ''),
       stock: String(product.stock ?? 0),
       stock_min: String(product.stock_min ?? 2),
       image_url: String(product.image_url || ''),
       image_path: String(product.image_path || ''),
+      image_urls: Array.isArray(product.image_urls) ? product.image_urls.join('\n') : '',
+      catalog_discount_active: Boolean(product.catalog_discount_active),
+      catalog_discount_percent: String(product.catalog_discount_percent ?? 0),
       price_status: product.price_status || 'Pendiente',
       margin_target: String(product.margin_target ?? 50),
       min_price: String(product.min_price ?? 0),
@@ -2781,7 +2801,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
       catalog_position: String(product.catalog_position ?? 999),
     });
     setImageFile(null);
-    setPreviewUrl(product.image_url || '');
+    setPreviewUrl(productGalleryImages(product)[0] || '');
     setFormOpen(true);
   }
   function setCategoryById(categoryId) {
@@ -2795,13 +2815,13 @@ function Products({ products, reload, profile, categories = [], subcategories = 
 
   useEffect(() => {
     if (!imageFile) {
-      setPreviewUrl(form.image_url || '');
+      setPreviewUrl(form.image_url || splitImageUrls(form.image_urls)[0] || '');
       return;
     }
     const localUrl = URL.createObjectURL(imageFile);
     setPreviewUrl(localUrl);
     return () => URL.revokeObjectURL(localUrl);
-  }, [imageFile, form.image_url]);
+  }, [imageFile, form.image_url, form.image_urls]);
 
   async function uploadProductImage() {
     if (!imageFile) return { image_url: form.image_url || '', image_path: form.image_path || '' };
@@ -2819,8 +2839,9 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     e.preventDefault();
     if (!hasSupabaseConfig) return alert('Configura Supabase para guardar productos.');
     if (!form.name.trim()) return alert('Coloca el nombre del producto.');
-    if (form.price_status === 'Validado' && asNum(form.price) <= 0) return alert('No puedes validar un producto con precio 0.');
-    if (form.price_status === 'Validado' && asNum(form.min_price) > 0 && asNum(form.price) < asNum(form.min_price)) return alert('El precio validado no puede ser menor al precio mínimo.');
+    if (form.price_status === 'Validado' && regularPricePreview <= 0) return alert('No puedes validar un producto con precio 0.');
+    if (form.catalog_discount_active && (discountPercentPreview <= 0 || discountPercentPreview >= 100)) return alert('El descuento debe estar entre 1% y 90%.');
+    if (form.price_status === 'Validado' && asNum(form.min_price) > 0 && effectivePricePreview < asNum(form.min_price)) return alert('El precio promocional no puede ser menor al precio mínimo permitido.');
     setSaving(true);
     try {
       const imageData = await uploadProductImage();
@@ -2836,7 +2857,11 @@ function Products({ products, reload, profile, categories = [], subcategories = 
         size: form.size.trim(),
         color: form.color.trim(),
         description: form.description.trim(),
-        price: asNum(form.price),
+        price: effectivePricePreview,
+        catalog_original_price: form.catalog_discount_active ? regularPricePreview : null,
+        catalog_discount_percent: form.catalog_discount_active ? discountPercentPreview : 0,
+        catalog_discount_active: Boolean(form.catalog_discount_active),
+        image_urls: splitImageUrls(form.image_urls),
         cost: asNum(form.cost),
         price_status: form.price_status || 'Pendiente',
         margin_target: asNum(form.margin_target || 50),
@@ -2911,7 +2936,9 @@ function Products({ products, reload, profile, categories = [], subcategories = 
               <small>{previewUrl ? 'Vista previa de imagen' : 'Sin imagen cargada'}</small>
             </div>
             <label>Subir imagen del producto<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImageFile(e.target.files?.[0] || null)} /></label>
-            <label>O pegar URL pública de imagen<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value,image_path:''}); }} placeholder="https://..." /></label>
+            <label>O pegar URL pública de imagen principal<input value={form.image_url} onChange={e=>{ setImageFile(null); setForm({...form,image_url:e.target.value,image_path:''}); }} placeholder="https://..." /></label>
+            <label className="product-gallery-url-field">URLs adicionales de imágenes (una por línea)<textarea value={form.image_urls} onChange={e=>setForm({...form,image_urls:e.target.value})} placeholder={'https://dominio.com/producto-frente.jpg\nhttps://dominio.com/producto-lado.jpg\nhttps://dominio.com/producto-detalle.jpg'} rows={3}/></label>
+            <small className="product-gallery-help">La primera imagen es la portada. Las URL adicionales aparecerán como miniaturas en la ficha pública del producto.</small>
           </div>
           <div className="form-split">
             <label>Código interno<input value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="0004" /></label>
@@ -2938,9 +2965,17 @@ function Products({ products, reload, profile, categories = [], subcategories = 
             <VariantChipsInput label="Colores disponibles" value={form.color} onChange={value=>setForm(current=>({...current,color:value}))} suggestions={['Negro','Blanco','Azul','Rojo','Gris','Beige','Rosado','Verde','Marrón']} placeholder="Ej.: Azul marino, Humo, Multicolor" />
           </div>
           <div className="form-split product-core-price-row">
-            <label>Precio de venta<input value={form.price} inputMode="decimal" onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" /></label>
+            <label>Precio regular (S/) <input value={form.price} inputMode="decimal" onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" /></label>
             <label>Costo de compra<input value={form.cost} inputMode="decimal" onChange={e=>setForm({...form,cost:e.target.value})} placeholder="0.00" /></label>
           </div>
+          <section className="product-promo-editor" aria-label="Precio promocional">
+            <div className="product-promo-editor-head"><div><span className="eyebrow">PROMOCIONES</span><strong>Descuento del producto</strong><small>El precio final se aplicará tanto al catálogo público como al POS.</small></div><label className="product-promo-toggle"><input type="checkbox" checked={Boolean(form.catalog_discount_active)} onChange={e=>setForm({...form,catalog_discount_active:e.target.checked})}/> Activar</label></div>
+            <div className="form-split">
+              <label>Descuento (%)<input type="number" min="1" max="90" step="1" value={form.catalog_discount_percent} disabled={!form.catalog_discount_active} onChange={e=>setForm({...form,catalog_discount_percent:e.target.value})} placeholder="40"/></label>
+              <div className="product-promo-preview"><small>Precio final</small><strong>{money(effectivePricePreview)}</strong>{form.catalog_discount_active && regularPricePreview > effectivePricePreview && <span>Ahorro {money(regularPricePreview-effectivePricePreview)}</span>}</div>
+            </div>
+            {form.catalog_discount_active && <p className="product-promo-note">Se mostrará {money(regularPricePreview)} tachado y {money(effectivePricePreview)} como precio promocional. El precio final también se utilizará en las ventas del POS.</p>}
+          </section>
           <div className="form-split product-core-stock-row">
             <label>Stock inicial<input value={form.stock} inputMode="decimal" onChange={e=>setForm({...form,stock:e.target.value})} /></label>
             <label>Stock mínimo<input value={form.stock_min} inputMode="decimal" onChange={e=>setForm({...form,stock_min:e.target.value})} /></label>
@@ -4654,6 +4689,8 @@ function PublicCatalogApp() {
   const [activeSection, setActiveSection] = useState(() => catalogProductIdFromLocation() ? 'catalog' : 'home');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [discountOnly, setDiscountOnly] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   function scrollCatalogTo(id, behavior = 'smooth') {
     const target = document.getElementById(id);
     if (target) target.scrollIntoView({ behavior, block: 'start' });
@@ -4673,6 +4710,7 @@ function PublicCatalogApp() {
     setBrandFilters([]);
     setPriceMin(priceBounds.min);
     setPriceMax(priceBounds.max);
+    setDiscountOnly(false);
     setPage(1);
   }
   function goHome() {
@@ -4703,12 +4741,26 @@ function PublicCatalogApp() {
     setActiveSection('catalog');
     setMobileMenuOpen(false);
     setCartOpen(false);
+    setDiscountOnly(false);
     setCategory('Todas');
     setQuery('');
     setBrandFilters([]);
     setSortBy('featured');
     setPage(1);
     window.setTimeout(() => scrollCatalogTo('catalog-products'), 50);
+  }
+  function goToOffers() {
+    setActiveSection('catalog');
+    setMobileMenuOpen(false);
+    setMobileFiltersOpen(false);
+    setCartOpen(false);
+    setCategory('Todas');
+    setQuery('');
+    setBrandFilters([]);
+    setDiscountOnly(true);
+    setSortBy('featured');
+    setPage(1);
+    window.setTimeout(() => scrollCatalogTo('catalog-products'), 90);
   }
   function chooseCatalogCategory(nextCategory) {
     setActiveSection('catalog');
@@ -4740,8 +4792,21 @@ function PublicCatalogApp() {
     if (storeRes.error || productsRes.error) setError([storeRes.error?.message, productsRes.error?.message].filter(Boolean).join(' · ') || 'No se pudo cargar el catálogo.');
     else {
       const publicStore = Array.isArray(storeRes.data) ? storeRes.data[0] : storeRes.data;
+      const baseProducts = productsRes.data || [];
+      let extrasById = new Map();
+      if (baseProducts.length) {
+        const extrasRes = await supabase.rpc('clomar_public_catalog_product_extras_v44', {
+          p_store_id: DEFAULT_STORE_ID,
+          p_product_ids: baseProducts.map(product => product.id),
+        });
+        if (!extrasRes.error && Array.isArray(extrasRes.data)) {
+          extrasById = new Map(extrasRes.data.map(item => [item.id, item]));
+        } else if (extrasRes.error) {
+          console.warn('Clomar V04.4: ejecute la migración update_v04_4_gallery_promotions.sql para activar galerías y descuentos.', extrasRes.error.message);
+        }
+      }
       setStore(publicStore || { id: DEFAULT_STORE_ID, name: 'Clomar Store', whatsapp_number: CATALOG_WHATSAPP_FALLBACK });
-      setProducts(productsRes.data || []);
+      setProducts(baseProducts.map(product => ({ ...product, ...(extrasById.get(product.id) || {}) })));
     }
     setLoading(false);
   }
@@ -4806,6 +4871,10 @@ function PublicCatalogApp() {
       .sort((a, b) => Number(a.catalog_position ?? 999) - Number(b.catalog_position ?? 999));
     return [...featured, ...remaining].slice(0, 4);
   }, [products]);
+  const homePromoProducts = useMemo(() => products
+    .filter(product => productDiscountInfo(product).active)
+    .sort((a, b) => productDiscountInfo(b).percent - productDiscountInfo(a).percent)
+    .slice(0, 4), [products]);
   const categoryIcon = (value) => {
     const name = String(value || '').toLowerCase();
     if (name.includes('calzado')) return <Footprints size={20}/>;
@@ -4832,7 +4901,8 @@ function PublicCatalogApp() {
       const brandMatch = !brandFilters.length || brandFilters.includes(String(p.brand || '').trim());
       const price = asNum(p.price);
       const priceMatch = price >= priceMin && price <= priceMax;
-      return textMatch && catMatch && brandMatch && priceMatch;
+      const offerMatch = !discountOnly || productDiscountInfo(p).active;
+      return textMatch && catMatch && brandMatch && priceMatch && offerMatch;
     });
     return [...filtered].sort((a,b) => {
       if (sortBy === 'price-asc') return asNum(a.price) - asNum(b.price);
@@ -4842,7 +4912,7 @@ function PublicCatalogApp() {
       if (featuredDiff) return featuredDiff;
       return Number(a.catalog_position ?? 999) - Number(b.catalog_position ?? 999);
     });
-  }, [products, query, category, sortBy, brandFilters, priceMin, priceMax]);
+  }, [products, query, category, sortBy, brandFilters, priceMin, priceMax, discountOnly]);
   const catalogPageSize = 12;
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / catalogPageSize));
   const safePage = Math.min(page, pageCount);
@@ -4853,12 +4923,14 @@ function PublicCatalogApp() {
     window.setTimeout(() => scrollCatalogTo('catalog-products'), 30);
   }
   const selected = products.find(p => p.id === selectedId) || null;
+  const selectedImages = selected ? productGalleryImages(selected) : [];
+  const activeSelectedImage = selectedImages[Math.min(selectedImageIndex, Math.max(0, selectedImages.length - 1))] || productImageSrc(selected);
   const cartTotal = cart.reduce((sum,line)=>sum+asNum(line.price)*asNum(line.qty),0);
   const cartQty = cart.reduce((sum,line)=>sum+asNum(line.qty),0);
   const inCart = (id) => cart.find(line => line.id === id);
   const canOrder = (p) => catalogAvailabilityLabel(p.availability) !== 'Agotado';
-  function selectProduct(p) { setCartOpen(false); setSelectedId(p.id); window.history.replaceState(null, '', `/catalogo?product=${encodeURIComponent(p.id)}`); }
-  function closeProduct() { setSelectedId(''); window.history.replaceState(null, '', '/catalogo'); }
+  function selectProduct(p) { setCartOpen(false); setSelectedImageIndex(0); setSelectedId(p.id); window.history.replaceState(null, '', `/catalogo?product=${encodeURIComponent(p.id)}`); }
+  function closeProduct() { setSelectedId(''); setSelectedImageIndex(0); window.history.replaceState(null, '', '/catalogo'); }
   function continueShopping() {
     setCartOpen(false);
     setSelectedId('');
@@ -4922,22 +4994,19 @@ function PublicCatalogApp() {
           />
           <button type="submit" aria-label="Buscar productos"><Search size={18}/></button>
         </form>
-        <nav className={`catalog-v329-nav catalog-v331-nav catalog-v333-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Navegación principal">
+        <nav className={`catalog-v329-nav catalog-v331-nav catalog-v333-nav ${mobileMenuOpen ? 'is-open' : ''}`} aria-label="Navegación principal" aria-hidden={!mobileMenuOpen && typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches}>
           <button type="button" className={activeSection === 'home' ? 'active' : ''} onClick={goHome}><Home size={17}/>Inicio</button>
           <button type="button" className={activeSection === 'catalog' ? 'active' : ''} onClick={goToAllProducts}><Grid2X2 size={17}/>Catálogo</button>
           <button type="button" onClick={goToCategories}><Layers size={17}/>Categorías</button>
           <button type="button" onClick={goToFeatured}><Sparkles size={17}/>Destacados</button>
-          <button type="button" onClick={() => {
-            setActiveSection('home');
-            setMobileMenuOpen(false);
-            window.setTimeout(() => scrollCatalogTo('clomar-home-promo'), 90);
-          }}><Sparkles size={17}/>Ofertas</button>
+          <button type="button" onClick={goToOffers}><Sparkles size={17}/>Ofertas</button>
         </nav>
         <div className="catalog-public-header-actions">
           <button type="button" className="catalog-whatsapp-btn" onClick={openWhatsAppCatalog}><MessageCircle size={17}/><span>WhatsApp</span></button>
           <button type="button" className="catalog-cart-btn" onClick={() => { setCartOpen(true); setMobileMenuOpen(false); }}><ShoppingCart size={17}/><span>Pedido</span><b>{cartQty}</b></button>
         </div>
       </header>
+      {mobileMenuOpen && <button type="button" className="catalog-v44-menu-backdrop" onClick={() => setMobileMenuOpen(false)} aria-label="Cerrar menú de navegación" />}
 
       {activeSection === 'home' && <>
         <section className="clomar-home-hero clomar-home-hero-poster" aria-label="Bienvenida a Clomar Store">
@@ -4977,9 +5046,9 @@ function PublicCatalogApp() {
           </div>
           <div className="clomar-home-category-grid">
             {homeCategories.map((value, index) => {
-              const categoryProduct = products.find(product => (product.category || 'General') === value && product.image_url) || products.find(product => (product.category || 'General') === value);
+              const categoryProduct = products.find(product => (product.category || 'General') === value && productGalleryImages(product).length) || products.find(product => (product.category || 'General') === value);
               return <button type="button" key={value} className={`clomar-home-category-card clomar-home-category-card-${index + 1}`} onClick={() => chooseCatalogCategory(value)}>
-                <img src={categoryProduct?.image_url || APP_ICON} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                <img src={productImageSrc(categoryProduct)} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
                 <span className="clomar-home-category-shade" />
                 <span className="clomar-home-category-copy"><small>DESCUBRE</small><strong>{value}</strong><i><ChevronRight size={17}/></i></span>
               </button>;
@@ -4995,13 +5064,13 @@ function PublicCatalogApp() {
           {homeFeaturedProducts.length ? <div className="clomar-home-featured-grid">
             {homeFeaturedProducts.map((product, index) => <article className="clomar-home-product-card" key={product.id} style={{'--home-card-index': index}}>
               <button type="button" className="clomar-home-product-image" onClick={() => selectProduct(product)} aria-label={`Ver detalles de ${product.name}`}>
-                <img src={product.image_url || APP_ICON} alt={product.name} loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                <img src={productImageSrc(product)} alt={product.name} loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
                 <span className={product.catalog_featured ? 'is-featured' : ''}>{product.catalog_featured ? 'Destacado' : catalogAvailabilityLabel(product.availability)}</span>
               </button>
               <div className="clomar-home-product-info">
                 <small>{product.category || 'General'}</small>
                 <h3>{product.name}</h3>
-                <div className="clomar-home-product-price"><strong>{money(product.price)}</strong><span className={product.availability === 'Agotado' ? 'is-soldout' : ''}>{catalogAvailabilityLabel(product.availability)}</span></div>
+                <div className="clomar-home-product-price"><div className="clomar-v44-price-stack"><strong>{money(product.price)}</strong>{productDiscountInfo(product).active && <del>{money(productDiscountInfo(product).original)}</del>}</div>{productDiscountInfo(product).active ? <b className="clomar-v44-discount-pill">-{Math.round(productDiscountInfo(product).percent)}%</b> : <span className={product.availability === 'Agotado' ? 'is-soldout' : ''}>{catalogAvailabilityLabel(product.availability)}</span>}</div>
                 <div className="clomar-home-product-actions">
                   <button type="button" onClick={() => selectProduct(product)}>Ver detalles</button>
                   <button type="button" onClick={() => addToCart(product)} disabled={!canOrder(product)}><ShoppingCart size={14}/> Añadir</button>
@@ -5015,30 +5084,28 @@ function PublicCatalogApp() {
           <div className="clomar-v4-flash-burst"><span><small>OFERTAS</small><strong>CL</strong><small>TEMPORADA</small></span></div>
           <div className="clomar-v4-flash-copy">
             <span>CLOMAR STORE · OFERTAS DE TEMPORADA</span>
-            <h2>Promociones especiales para renovar tu estilo.</h2>
-            <p>Descuentos en productos seleccionados. Consulta precios, tallas y colores disponibles por WhatsApp.</p>
+            <h2>{homePromoProducts.length ? 'Ofertas reales en productos seleccionados.' : 'Prepara tus próximas promociones.'}</h2>
+            <p>{homePromoProducts.length ? `${homePromoProducts.length} producto(s) con descuento activo. Revisa el precio anterior y el precio especial.` : 'Activa un descuento desde Productos → Editar producto para mostrar aquí el precio anterior y el nuevo.'}</p>
+            {homePromoProducts.length > 0 && <div className="clomar-v44-promo-list" aria-label="Productos en oferta">
+              {homePromoProducts.slice(0, 2).map(product => <button type="button" className="clomar-v44-promo-card" key={product.id} onClick={() => selectProduct(product)}>
+                <img src={productImageSrc(product)} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+                <span><strong>{product.name}</strong><b>{money(product.price)}</b><del>{money(productDiscountInfo(product).original)}</del><small>AHORRA {Math.round(productDiscountInfo(product).percent)}%</small></span>
+              </button>)}
+            </div>}
           </div>
           <div className="clomar-v4-flash-products" aria-label="Productos de la selección Clomar">
-            {homeFeaturedProducts.slice(0, 2).map((product, index) => <button
+            {(homePromoProducts.length ? homePromoProducts : homeFeaturedProducts).slice(0, 2).map((product, index) => <button
               type="button"
               key={product.id}
               className={`clomar-v4-flash-product clomar-v4-flash-product-${index + 1}`}
               onClick={() => selectProduct(product)}
               aria-label={`Ver ${product.name}`}>
-              <img src={product.image_url || APP_ICON} alt="" loading="lazy"
+              <img src={productImageSrc(product)} alt="" loading="lazy"
                 onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
             </button>)}
           </div>
-          <button type="button" className="clomar-v4-flash-cta"
-            onClick={() => window.open(
-              publicWhatsAppLink(
-                store?.whatsapp_number || store?.phone,
-                'Hola, deseo consultar las ofertas flash y los descuentos vigentes de Clomar Store.'
-              ),
-              '_blank',
-              'noopener,noreferrer'
-            )}>
-            Ver promociones <ChevronRight size={18}/>
+          <button type="button" className="clomar-v4-flash-cta" onClick={goToOffers}>
+            Ver ofertas <ChevronRight size={18}/>
           </button>
           <div className="clomar-home-promo-orb" />
         </section>
@@ -5068,7 +5135,7 @@ function PublicCatalogApp() {
       </div>
 
       <div className="catalog-v331-toolbar clomar-catalog-scroll-toolbar">
-        <div className="catalog-v331-count"><ShoppingCart size={16}/><strong>{filteredProducts.length}</strong> productos disponibles</div>
+        <div className="catalog-v331-count"><ShoppingCart size={16}/><strong>{filteredProducts.length}</strong> {discountOnly ? 'ofertas disponibles' : 'productos disponibles'}{discountOnly && <button type="button" className="catalog-v44-exit-offers" onClick={() => setDiscountOnly(false)}>Ver todos</button>}</div>
         <div className="catalog-v331-toolbar-actions">
           <button type="button" className="catalog-v333-mobile-filter-button" onClick={() => setMobileFiltersOpen(true)}><SlidersHorizontal size={16}/>Filtros <b>{filteredProducts.length}</b></button>
           <label className="catalog-v331-sort"><span>Ordenar por:</span><select value={sortBy} onChange={e=>setSortBy(e.target.value)}><option value="featured">Recomendado</option><option value="price-asc">Menor precio</option><option value="price-desc">Mayor precio</option><option value="name">Nombre A–Z</option></select><ChevronDown size={16}/></label>
@@ -5125,6 +5192,7 @@ function PublicCatalogApp() {
             </div>
           </section>
           <button type="button" className="catalog-v331-clear" onClick={resetCatalogFilters}><X size={15}/> Limpiar filtros</button>
+          <button type="button" className="catalog-v44-filter-apply" onClick={() => setMobileFiltersOpen(false)}>Ver {filteredProducts.length} productos</button>
         </aside>
 
         <div className="catalog-v331-results">
@@ -5144,7 +5212,7 @@ function PublicCatalogApp() {
                 <span className="catalog-v331-category">{p.category || 'General'}</span>
                 <h2>{p.name}</h2>
                 <p>{[p.brand,p.color,p.size].filter(Boolean).join(' · ') || 'Producto Clomar Store'}</p>
-                <strong className="catalog-v331-price">{money(p.price)}</strong>
+                <div className="catalog-v44-price-line"><strong className="catalog-v331-price">{money(p.price)}</strong>{productDiscountInfo(p).active && <><del>{money(productDiscountInfo(p).original)}</del><span className="clomar-v44-discount-pill">-{Math.round(productDiscountInfo(p).percent)}% OFF</span></>}</div>
                 <div className="catalog-v331-product-actions">
                   <button type="button" className="catalog-v331-details" onClick={()=>selectProduct(p)}>Ver detalles</button>
                   <button type="button" className="catalog-v331-add" disabled={!canOrder(p)} onClick={()=>addToCart(p)}><ShoppingCart size={15}/>{canOrder(p)?(inCart(p.id)?'Agregar otra':'Agregar al pedido'):'Agotado'}</button>
@@ -5167,12 +5235,21 @@ function PublicCatalogApp() {
       {selected && <div className="catalog-detail-backdrop catalog-v337-detail-backdrop" onMouseDown={closeProduct}>
         <article className="catalog-detail-modal catalog-v337-detail-modal" onMouseDown={e=>e.stopPropagation()}>
           <button type="button" className="catalog-detail-close" onClick={closeProduct} aria-label="Cerrar detalles">×</button>
-          <img className="catalog-v337-detail-image" src={selected.image_url || APP_ICON} alt={selected.name}/>
+          <div className="catalog-v44-gallery">
+            <div className="catalog-v44-gallery-main">
+              <img className="catalog-v337-detail-image" src={activeSelectedImage} alt={`${selected.name} · imagen ${selectedImageIndex + 1}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/>
+              {selectedImages.length > 1 && <>
+                <button type="button" className="catalog-v44-gallery-arrow prev" onClick={() => setSelectedImageIndex(index => (index - 1 + selectedImages.length) % selectedImages.length)} aria-label="Imagen anterior"><ChevronLeft size={19}/></button>
+                <button type="button" className="catalog-v44-gallery-arrow next" onClick={() => setSelectedImageIndex(index => (index + 1) % selectedImages.length)} aria-label="Imagen siguiente"><ChevronRight size={19}/></button>
+              </>}
+            </div>
+            {selectedImages.length > 1 && <div className="catalog-v44-gallery-thumbs" aria-label="Más fotografías del producto">{selectedImages.map((url,index) => <button type="button" key={`${url}-${index}`} className={index === selectedImageIndex ? 'active' : ''} onClick={() => setSelectedImageIndex(index)} aria-label={`Ver imagen ${index + 1}`}><img src={url} alt="" loading="lazy" onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = APP_ICON; }}/></button>)}</div>}
+          </div>
           <div className="catalog-v337-detail-content">
             <span className={selected.availability==='Agotado'?'catalog-availability soldout':selected.availability==='Últimas unidades'?'catalog-availability low':'catalog-availability'}>{catalogAvailabilityLabel(selected.availability)}</span>
             <p>{selected.category || 'General'}</p>
             <h2>{selected.name}</h2>
-            <strong>{money(selected.price)}</strong>
+            <div className="catalog-v44-detail-price"><strong>{money(selected.price)}</strong>{productDiscountInfo(selected).active && <><del>{money(productDiscountInfo(selected).original)}</del><span className="clomar-v44-discount-pill">-{Math.round(productDiscountInfo(selected).percent)}% OFF · Ahorras {money(productDiscountInfo(selected).savings)}</span></>}</div>
             <div className="catalog-detail-specs">{selected.brand && <span>Marca: {selected.brand}</span>}{selected.code && <span>Código: {selected.code}</span>}</div>
             {selected.size && <div className="catalog-detail-variant-block"><small>Tallas disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.size).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
             {selected.color && <div className="catalog-detail-variant-block"><small>Colores disponibles</small><div className="catalog-detail-variant-chips">{splitVariantValues(selected.color).map((item,index)=><span key={`${item}-${index}`}>{item}</span>)}</div></div>}
