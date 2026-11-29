@@ -9883,3 +9883,218 @@ body.clomar-public-catalog #root {
   .products-data-error { margin: 0 0 10px; padding: 11px 12px; font-size: 11px; }
 }
 /* FIN CLOMAR STORE V04.5 */
+
+/* ============================================================
+   CLOMAR STORE V04.6 — CATÁLOGO DESKTOP SIN SUPERPOSICIONES
+   - La franja de categorías/título/búsqueda vuelve al flujo normal.
+   - El encabezado global permanece sticky; el catálogo no lo imita.
+   - Orden, conteo y resultados dejan de flotar sobre las fotografías.
+   - Se elimina el backdrop blur que generaba bandas borrosas.
+   ============================================================ */
+@media (min-width: 901px) {
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v335-catalog-stage {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-sticky-controls {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    display: grid !important;
+    grid-template-rows: auto auto !important;
+    gap: 8px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 7px 0 8px !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #f6f8fc !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-sticky-controls .catalog-v333-category-strip {
+    position: static !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: min(calc(100% - 40px), 1720px) !important;
+    height: auto !important;
+    min-height: 40px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    scrollbar-width: thin !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content {
+    display: block !important;
+    width: min(calc(100% - 40px), 1720px) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content .catalog-v331-heading {
+    position: static !important;
+    display: grid !important;
+    grid-template-columns: minmax(260px, .78fr) minmax(320px, 1.22fr) !important;
+    align-items: center !important;
+    gap: 16px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 62px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content .catalog-v331-search {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    margin: 0 !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-toolbar,
+  .clomar-v4-shell.catalog-v337-shop-view .clomar-catalog-scroll-toolbar,
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-result-meta {
+    position: static !important;
+    inset: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 8px 12px !important;
+    width: min(calc(100% - 40px), 1720px) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 4px auto 9px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-shop {
+    display: grid !important;
+    grid-template-columns: 206px minmax(0, 1fr) !important;
+    align-items: start !important;
+    gap: 14px !important;
+    width: min(calc(100% - 40px), 1720px) !important;
+    margin: 0 auto 24px !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    scroll-margin-top: 108px !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-filters {
+    position: sticky !important;
+    top: 108px !important;
+    left: auto !important;
+    z-index: 5 !important;
+    display: block !important;
+    width: 206px !important;
+    min-width: 206px !important;
+    max-width: 206px !important;
+    max-height: calc(100dvh - 122px) !important;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-results {
+    grid-column: 2 !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-result-meta {
+    justify-content: flex-start !important;
+    margin: 0 0 8px !important;
+    padding: 0 2px !important;
+  }
+
+  .clomar-v4-shell.catalog-v337-shop-view #catalog-category-strip,
+  .clomar-v4-shell.catalog-v337-shop-view #catalog-products {
+    scroll-margin-top: 108px !important;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1399px) {
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-shop {
+    grid-template-columns: 190px minmax(0, 1fr) !important;
+    width: calc(100% - 30px) !important;
+    gap: 12px !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-filters {
+    width: 190px !important;
+    min-width: 190px !important;
+    max-width: 190px !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content,
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-sticky-controls .catalog-v333-category-strip,
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-toolbar,
+  .clomar-v4-shell.catalog-v337-shop-view .clomar-catalog-scroll-toolbar {
+    width: calc(100% - 30px) !important;
+  }
+}
+
+/* Nitidez real de las fotos: sin zoom artificial, filtros ni capas
+   translúcidas sobre la zona de imagen de las tarjetas. */
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-media,
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-image,
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-image > img {
+  filter: none !important;
+  -webkit-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  opacity: 1 !important;
+}
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-media::before,
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-media::after,
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-image::before,
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-image::after {
+  content: none !important;
+  display: none !important;
+}
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product-image > img {
+  transform: none !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+  image-rendering: auto !important;
+}
+.clomar-v4-shell.catalog-v337-shop-view .catalog-v331-product:hover .catalog-v331-product-image > img {
+  transform: none !important;
+  filter: none !important;
+}
+/* FIN CLOMAR STORE V04.6 */
