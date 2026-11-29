@@ -113,7 +113,7 @@ const demoProducts = [
 const DEFAULT_STORE_ID = '00000000-0000-0000-0000-000000000001';
 const APP_ICON = '/logo-clomar-icon.png';
 const APP_LOGO_FULL = '/logo-clomar-full.png';
-const APP_VERSION = 'V04.2 · Póster de marca premium + descripciones visibles en POS';
+const APP_VERSION = 'V04.5 · Recuperación de productos + encabezado alineado';
 const DOCUMENT_TYPES = ['Interno', 'Boleta', 'Factura'];
 const documentMeta = (type = 'Interno') => {
   if (type === 'Boleta') return { label: 'Boleta electrónica', series: 'B001', status: 'Pre-emisión', action: 'Registrar boleta pendiente', note: 'Se registrará como pre-emisión. El envío real requerirá un backend seguro y un PSE/OSE.' };
@@ -951,35 +951,102 @@ function Header({ setOpen, current, profile, store, setCurrent }) {
 function useProducts(profile) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [resolvedStoreId, setResolvedStoreId] = useState(DEFAULT_STORE_ID);
+  const [resolvedStore, setResolvedStore] = useState(null);
+  const [usedStoreFallback, setUsedStoreFallback] = useState(false);
 
   async function loadProducts() {
     if (!hasSupabaseConfig) {
       setProducts(demoProducts);
+      setResolvedStoreId(DEFAULT_STORE_ID);
+      setResolvedStore(null);
+      setUsedStoreFallback(false);
+      setLoadError('');
       setLoading(false);
       return;
     }
+
     setLoading(true);
-    const { data, error } = await supabase
-      .from('products')
-      .select('id,code,name,category,subcategory,category_id,subcategory_id,price,cost,stock,stock_min,status,store_id,image_url,image_path,image_urls,catalog_original_price,catalog_discount_percent,catalog_discount_active,brand,size,color,description,barcode,active,price_status,margin_target,min_price,price_notes,price_updated_at,price_updated_by,public_visible,catalog_status,catalog_featured,catalog_description,catalog_position,catalog_updated_at')
-      .eq('status', 'Activo')
-      .eq('active', true)
-      .eq('store_id', profile?.store_id || DEFAULT_STORE_ID)
-      .order('name');
-    if (!error) {
-      setProducts(data || []);
-    } else {
-      console.error('No se pudieron cargar productos:', error);
-      // Conserva la lista anterior para no vaciar el POS ante un fallo transitorio.
-      // Esta versión usa únicamente columnas ya existentes en la base original.
+    setLoadError('');
+    const requestedStoreId = profile?.store_id || DEFAULT_STORE_ID;
+    // El catálogo público de Clomar utiliza la tienda principal. Si el perfil
+    // del propietario apunta a otra tienda sin registros, se intenta recuperar
+    // el inventario de la tienda principal, sin cruzar datos de otros usuarios.
+    const candidates = profile?.role === 'dueno' && requestedStoreId !== DEFAULT_STORE_ID
+      ? [requestedStoreId, DEFAULT_STORE_ID]
+      : [requestedStoreId];
+    let lastError = null;
+
+    for (let index = 0; index < candidates.length; index += 1) {
+      const candidateStoreId = candidates[index];
+      // select('*') evita que una columna opcional pendiente de migración
+      // (por ejemplo image_urls) invalide toda la consulta y oculte productos.
+      // No se filtra por active/status: el administrador debe poder ver y
+      // reactivar registros antiguos o incompletos.
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('store_id', candidateStoreId)
+        .order('name', { ascending: true });
+
+      if (error) {
+        lastError = error;
+        continue;
+      }
+
+      const rows = (data || []).map((row) => {
+        const inactiveByStatus = String(row.status || '').trim().toLocaleLowerCase() === 'inactivo';
+        const inactive = row.active === false || inactiveByStatus;
+        return {
+          ...row,
+          active: inactive ? false : (row.active ?? true),
+          status: row.status || (inactive ? 'Inactivo' : 'Activo'),
+          image_urls: Array.isArray(row.image_urls) ? row.image_urls : [],
+        };
+      });
+
+      // Se acepta el primer almacén que contenga registros. Si la tienda
+      // solicitada está vacía, el propietario puede recuperar la tienda base.
+      if (rows.length > 0 || index === candidates.length - 1) {
+        setProducts(rows);
+        setResolvedStoreId(candidateStoreId);
+        setUsedStoreFallback(candidateStoreId !== requestedStoreId);
+        if (candidateStoreId !== requestedStoreId) {
+          const { data: storeData } = await supabase
+            .from('stores')
+            .select('*')
+            .eq('id', candidateStoreId)
+            .maybeSingle();
+          setResolvedStore(storeData || null);
+        } else {
+          setResolvedStore(null);
+        }
+        setLoadError('');
+        setLoading(false);
+        return;
+      }
     }
+
+    setProducts([]);
+    setResolvedStoreId(requestedStoreId);
+    setResolvedStore(null);
+    setUsedStoreFallback(false);
+    setLoadError(lastError?.message || 'La consulta terminó, pero no devolvió productos para la tienda seleccionada.');
     setLoading(false);
   }
 
-  useEffect(() => { loadProducts(); }, [profile?.store_id]);
-  return { products, loading, reload: loadProducts };
+  useEffect(() => { loadProducts(); }, [profile?.store_id, profile?.role]);
+  return {
+    products,
+    loading,
+    reload: loadProducts,
+    storeId: resolvedStoreId,
+    loadError,
+    resolvedStore,
+    usedStoreFallback,
+  };
 }
-
 function useCustomers(profile) {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2728,7 +2795,8 @@ function VariantChipsInput({ label, value, onChange, suggestions = [], placehold
   );
 }
 
-function Products({ products, reload, profile, categories = [], subcategories = [], reloadCategories }) {
+function Products({ products, reload, profile, storeId, loadError = '', usedStoreFallback = false, categories = [], subcategories = [], reloadCategories }) {
+  const effectiveStoreId = storeId || profile?.store_id || DEFAULT_STORE_ID;
   const emptyForm = { code:'', barcode:'', name:'', category_id:'', subcategory_id:'', category:'', subcategory:'', brand:'', size:'', color:'', description:'', price:'', cost:'', stock:'0', stock_min:'2', image_url:'', image_path:'', image_urls:'', catalog_discount_active:false, catalog_discount_percent:'0', price_status:'Pendiente', margin_target:'50', min_price:'0', price_notes:'', public_visible:false, catalog_status:'Borrador', catalog_featured:false, catalog_description:'', catalog_position:'999' };
   const [form, setForm] = useState(emptyForm);
   const [imageFile, setImageFile] = useState(null);
@@ -2825,8 +2893,8 @@ function Products({ products, reload, profile, categories = [], subcategories = 
 
   async function uploadProductImage() {
     if (!imageFile) return { image_url: form.image_url || '', image_path: form.image_path || '' };
-    const storeId = profile?.store_id || DEFAULT_STORE_ID;
-    const filePath = `${storeId}/${Date.now()}-${cleanFileName(imageFile.name)}`;
+    const productStoreId = effectiveStoreId;
+    const filePath = `${productStoreId}/${Date.now()}-${cleanFileName(imageFile.name)}`;
     const { error: uploadError } = await supabase.storage
       .from('product-images')
       .upload(filePath, imageFile, { cacheControl: '3600', upsert: false });
@@ -2880,10 +2948,10 @@ function Products({ products, reload, profile, categories = [], subcategories = 
         image_url: imageData.image_url,
         image_path: imageData.image_path,
       };
-      const storeId = profile?.store_id || DEFAULT_STORE_ID;
+      const productStoreId = effectiveStoreId;
       const wasEditing = Boolean(editingProductId);
       if (wasEditing) {
-        const { data: updatedRows, error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', storeId).select('id');
+        const { data: updatedRows, error } = await supabase.from('products').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', editingProductId).eq('store_id', productStoreId).select('id');
         if (error) throw error;
         if (!updatedRows?.length) throw new Error('No se confirmó la actualización del producto. Verifica que pertenezca a esta tienda y que tu usuario tenga permiso de edición.');
       } else {
@@ -2891,7 +2959,7 @@ function Products({ products, reload, profile, categories = [], subcategories = 
           ...payload,
           status: 'Activo',
           active: true,
-          store_id: storeId,
+          store_id: productStoreId,
           created_by: profile?.id || null,
         });
         if (error) throw error;
@@ -2910,15 +2978,30 @@ function Products({ products, reload, profile, categories = [], subcategories = 
     }
   }
 
-  async function deactivateProduct(product) {
-    if (!confirm(`¿Desactivar ${product.name}? No se borrará el historial de ventas.`)) return;
-    const { error } = await supabase.from('products').update({ active: false, status: 'Inactivo' }).eq('id', product.id);
+  async function toggleProductActive(product) {
+    const reactivate = product.active === false;
+    if (!reactivate && !confirm(`¿Desactivar ${product.name}? No se borrará el historial de ventas.`)) return;
+    const nextState = reactivate
+      ? { active: true, status: 'Activo' }
+      : { active: false, status: 'Inactivo' };
+    const { error } = await supabase.from('products').update(nextState).eq('id', product.id).eq('store_id', effectiveStoreId);
     if (error) alert(error.message); else reload();
   }
 
   return (
     <div className="page products-page">
       <div className="hero compact-hero"><h1>📦 Productos con imágenes</h1><p>Crea artículos visuales con marca, talla, color, código de barras y foto.</p></div>
+      {usedStoreFallback && <div className="products-data-notice" role="status">
+        <strong>Inventario recuperado de la tienda principal.</strong> Se encontraron {products.length} producto(s) en el catálogo de Clomar Store. El perfil estaba vinculado a otra tienda; la edición y las operaciones de este módulo usarán la tienda que contiene los registros.
+      </div>}
+      {loadError && <div className="products-data-error" role="alert">
+        <strong>No se pudo leer la tabla de productos.</strong><p>{loadError}</p><button type="button" className="secondary-btn" onClick={() => reload?.()}>Reintentar lectura</button>
+      </div>}
+      {!loadError && !products.length && <div className="products-data-notice" role="status">
+        <strong>No se encontraron registros para esta tienda.</strong> Si el catálogo público sí muestra artículos, comprueba que el perfil del propietario y los productos estén asociados al mismo identificador de tienda.
+        <small>ID de tienda consultado: {effectiveStoreId}</small>
+        <button type="button" className="secondary-btn" onClick={() => reload?.()}>Actualizar lista</button>
+      </div>}
       <div className="mobile-page-actions">
         <button type="button" className="primary-btn" onClick={openNewProductForm}>+ Nuevo producto</button>
         <span>{filteredProducts.length} producto(s)</span>
@@ -3019,18 +3102,18 @@ function Products({ products, reload, profile, categories = [], subcategories = 
                 <div>
                   <strong>{p.name}</strong>
                   <small>{p.code || 'Sin código'} · {p.barcode || 'Sin barcode'} · {p.category || 'General'}{p.subcategory ? ` / ${p.subcategory}` : ''}</small>
-                  <small>{p.brand || 'Sin marca'} · {p.size || 'Sin talla'} · {p.color || 'Sin color'}</small>
+                  <small>{p.brand || 'Sin marca'} · {p.size || 'Sin talla'} · {p.color || 'Sin color'} · {p.active === false ? 'Inactivo' : 'Activo'}</small>
                   <small><span className={priceBadgeClass(productPriceStatus(p))}>{productPriceStatus(p)}</span> · Ganancia {money(productProfit(p))} · Margen precio {productMarginPercent(p).toFixed(1)}%</small>{p.description && <small className="product-list-description">POS: {p.description}</small>}{p.catalog_description && <small className="product-list-description">Web: {p.catalog_description}</small>}
                 </div>
                 <div className="product-card-actions">
                   <b>{money(p.price)}</b>
                   <small>Stock {asNum(p.stock)}</small>
                   <button type="button" className="secondary-btn edit-product-btn" onClick={()=>editProduct(p)}>Editar producto</button>
-                  <button type="button" className="secondary-btn" onClick={()=>deactivateProduct(p)}>Desactivar</button>
+                  <button type="button" className="secondary-btn" onClick={()=>toggleProductActive(p)}>{p.active === false ? 'Reactivar' : 'Desactivar'}</button>
                 </div>
               </div>
             ))}
-            {!filteredProducts.length && <p className="muted">No hay productos activos.</p>}
+            {!filteredProducts.length && !loadError && <p className="muted">No hay productos que coincidan con la búsqueda. Si la lista está vacía, use Actualizar lista o revise el vínculo de tienda.</p>}
           </div>
           {filteredProducts.length > PRODUCT_PAGE_SIZE && <div className="compact-pagination"><span>Mostrando {(safeProductPage - 1) * PRODUCT_PAGE_SIZE + 1}–{Math.min(safeProductPage * PRODUCT_PAGE_SIZE, filteredProducts.length)} de {filteredProducts.length}</span><div><button type="button" className="secondary-btn" disabled={safeProductPage === 1} onClick={() => setProductPage(p => Math.max(1, p - 1))}>← Anterior</button><span className="pagination-page">Página {safeProductPage} de {productPageCount}</span><button type="button" className="secondary-btn" disabled={safeProductPage === productPageCount} onClick={() => setProductPage(p => Math.min(productPageCount, p + 1))}>Siguiente →</button></div></div>}
         </section>
@@ -5331,45 +5414,57 @@ function AppShell({ session }) {
   const [open, setOpen] = useState(false);
   const [mobileAssistantOpen, setMobileAssistantOpen] = useState(false);
   const { profile, store, loading: profileLoading, reload: reloadProfile } = useUserProfile(session);
-  const { products, loading, reload } = useProducts(profile);
-  const { customers, reload: reloadCustomers } = useCustomers(profile);
-  const { categories, subcategories, reload: reloadCategories } = useCategories(profile);
-  const cashSession = useCashSession(profile);
+  const {
+    products,
+    loading,
+    reload,
+    storeId: productsStoreId,
+    loadError: productsLoadError,
+    resolvedStore,
+    usedStoreFallback,
+  } = useProducts(profile);
+  const effectiveProfile = profile
+    ? { ...profile, store_id: productsStoreId || profile.store_id || DEFAULT_STORE_ID }
+    : profile;
+  const effectiveStore = resolvedStore || store;
+  const { customers, reload: reloadCustomers } = useCustomers(effectiveProfile);
+  const { categories, subcategories, reload: reloadCategories } = useCategories(effectiveProfile);
+  const cashSession = useCashSession(effectiveProfile);
 
-  useEffect(() => { if (profile && !canAccess(profile.role, current)) setCurrent(firstAllowedModule(profile.role)); }, [profile?.role, current]);
+  useEffect(() => { if (effectiveProfile && !canAccess(effectiveProfile.role, current)) setCurrent(firstAllowedModule(effectiveProfile.role)); }, [effectiveProfile?.role, current]);
   useEffect(() => { try { localStorage.setItem('clomar_last_module', current); } catch (err) {} }, [current]);
 
   if (profileLoading) return <div className="loader full">Cargando perfil y permisos...</div>;
-  if (profile?.status === 'Inactivo') return <InactiveUser profile={profile} />;
+  if (effectiveProfile?.status === 'Inactivo') return <InactiveUser profile={effectiveProfile} />;
 
   const contentMap = {
-    panel: <Panel products={products} profile={profile} setCurrent={setCurrent}/>,
-    ia: <AssistantAI profile={profile} products={products} store={store} onNavigate={setCurrent}/>,
-    ventas: <POS products={products} reloadProducts={reload} customers={customers} profile={profile} store={store} cashSession={cashSession} menuOpen={open} onGoReceipts={() => setCurrent('comprobantes')}/>,
-    comprobantes: <ReceiptsPage profile={profile} store={store}/>,
-    productos: <Products products={products} reload={reload} profile={profile} categories={categories} subcategories={subcategories} reloadCategories={reloadCategories}/>,
-    catalogo: <CatalogAdmin products={products} reload={reload} profile={profile} store={store}/>,
-    pedidos: <WhatsAppCRM profile={profile} store={store} products={products} onNavigate={setCurrent}/>,
-    precios: <PricesAdmin products={products} reload={reload} profile={profile}/>,
-    categorias: <CategoriesAdmin profile={profile} categories={categories} subcategories={subcategories} products={products} reloadCategories={reloadCategories}/>,
-    etiquetas: <LabelsAdmin products={products} categories={categories} subcategories={subcategories} store={store}/>,
+    panel: <Panel products={products} profile={effectiveProfile} setCurrent={setCurrent}/>,
+    ia: <AssistantAI profile={effectiveProfile} products={products} store={effectiveStore} onNavigate={setCurrent}/>,
+    ventas: <POS products={products} reloadProducts={reload} customers={customers} profile={effectiveProfile} store={effectiveStore} cashSession={cashSession} menuOpen={open} onGoReceipts={() => setCurrent('comprobantes')}/>,
+    comprobantes: <ReceiptsPage profile={effectiveProfile} store={effectiveStore}/>,
+    productos: <Products products={products} reload={reload} profile={effectiveProfile} storeId={productsStoreId} loadError={productsLoadError} usedStoreFallback={usedStoreFallback} categories={categories} subcategories={subcategories} reloadCategories={reloadCategories}/>,
+    catalogo: <CatalogAdmin products={products} reload={reload} profile={effectiveProfile} store={effectiveStore}/>,
+    pedidos: <WhatsAppCRM profile={effectiveProfile} store={effectiveStore} products={products} onNavigate={setCurrent}/>,
+    precios: <PricesAdmin products={products} reload={reload} profile={effectiveProfile}/>,
+    categorias: <CategoriesAdmin profile={effectiveProfile} categories={categories} subcategories={subcategories} products={products} reloadCategories={reloadCategories}/>,
+    etiquetas: <LabelsAdmin products={products} categories={categories} subcategories={subcategories} store={effectiveStore}/>,
     inventario: <Inventory products={products}/>,
-    reportes: <Reports products={products} profile={profile}/>,
-    creditos: <Credits profile={profile} cashSession={cashSession}/>,
-    caja: <CashPage profile={profile} cashSession={cashSession} />,
-    ingreso: <StockEntry products={products} reloadProducts={reload} profile={profile} cashSession={cashSession}/>,
-    clientes: <Customers customers={customers} reload={reloadCustomers} profile={profile}/>,
-    usuarios: <UsersAdmin profile={profile}/>,
-    tienda: <StoreSettings store={store} reloadProfile={reloadProfile}/>,
-    herramientas: <ToolsAdmin profile={profile} products={products} categories={categories} subcategories={subcategories} reloadProducts={reload} reloadCustomers={reloadCustomers}/>,
+    reportes: <Reports products={products} profile={effectiveProfile}/>,
+    creditos: <Credits profile={effectiveProfile} cashSession={cashSession}/>,
+    caja: <CashPage profile={effectiveProfile} cashSession={cashSession} />,
+    ingreso: <StockEntry products={products} reloadProducts={reload} profile={effectiveProfile} cashSession={cashSession}/>,
+    clientes: <Customers customers={customers} reload={reloadCustomers} profile={effectiveProfile}/>,
+    usuarios: <UsersAdmin profile={effectiveProfile}/>,
+    tienda: <StoreSettings store={effectiveStore} reloadProfile={reloadProfile}/>,
+    herramientas: <ToolsAdmin profile={effectiveProfile} products={products} categories={categories} subcategories={subcategories} reloadProducts={reload} reloadCustomers={reloadCustomers}/>,
   };
-  const content = canAccess(profile?.role, current) ? contentMap[current] : <AccessDenied profile={profile} setCurrent={setCurrent} />;
+  const content = canAccess(effectiveProfile?.role, current) ? contentMap[current] : <AccessDenied profile={effectiveProfile} setCurrent={setCurrent} />;
   return (
-    <div className={`app app-mobile-pro ux-premium-shell role-${profile?.role || 'cajero'}`}>
+    <div className={`app app-mobile-pro ux-premium-shell role-${effectiveProfile?.role || 'cajero'}`}>
       <button className={`sidebar-scrim ${open ? 'show' : ''}`} type="button" aria-label="Cerrar menú" onClick={() => setOpen(false)} />
-      <Sidebar current={current} setCurrent={setCurrent} open={open} setOpen={setOpen} session={session} profile={profile} store={store}/>
-      <main className="main main-pro"><Header setOpen={setOpen} current={current} profile={profile} store={store} setCurrent={setCurrent}/>{loading ? <div className="loader">Cargando...</div> : content}</main>
-      <MobileBottomNav current={current} setCurrent={setCurrent} role={profile?.role || 'cajero'} menuOpen={open} onAssistant={() => setMobileAssistantOpen(true)} />
+      <Sidebar current={current} setCurrent={setCurrent} open={open} setOpen={setOpen} session={session} profile={effectiveProfile} store={effectiveStore}/>
+      <main className="main main-pro"><Header setOpen={setOpen} current={current} profile={effectiveProfile} store={effectiveStore} setCurrent={setCurrent}/>{loading ? <div className="loader">Cargando...</div> : content}</main>
+      <MobileBottomNav current={current} setCurrent={setCurrent} role={effectiveProfile?.role || 'cajero'} menuOpen={open} onAssistant={() => setMobileAssistantOpen(true)} />
       <MobileQuickAssistant open={mobileAssistantOpen} onClose={() => setMobileAssistantOpen(false)} products={products} setCurrent={setCurrent} />
     </div>
   );

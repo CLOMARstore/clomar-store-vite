@@ -1,71 +1,39 @@
-# Clomar Store V04.4
+# Clomar Store V04.5
 
 Tienda virtual y punto de venta construidos con React, Vite y Supabase.
 
-## Cambios V04.4
-
-- Menú hamburguesa móvil convertido en un panel desplegable independiente; ya no ocupa las filas del encabezado ni se superpone al logotipo.
-- Filtros del catálogo en móvil presentados como panel lateral emergente, con botón para ver resultados y cerrar.
-- Ficha de producto móvil reorganizada en una sola columna, con galería de imágenes, miniaturas y controles anterior/siguiente.
-- Tarjetas de producto con mayor área útil de fotografía y `object-fit: contain` para reducir recortes.
-- Editor de producto con una imagen principal y varias URL adicionales (una por línea).
-- Descuentos editables por producto. El sistema calcula el precio final, muestra precio regular tachado y precio promocional, y utiliza el precio efectivo también en el POS y en el pedido web.
-- Sección de ofertas dinámica: solo muestra productos que tienen un descuento activo y enlaza al catálogo filtrado por ofertas.
+## Correcciones V04.5
+- Recuperación de productos en el panel administrativo mediante lectura tolerante a columnas opcionales y estados heredados.
+- Diagnóstico visible cuando Supabase devuelve un error o no encuentra registros para el `store_id` del perfil.
+- Fallback limitado al rol propietario para recuperar productos de la tienda principal de Clomar Store cuando la tienda del perfil no contiene filas.
+- Alineación del encabezado del catálogo: la barra fija de categorías y búsqueda empieza inmediatamente debajo del header de escritorio.
+- Se conservan las funciones V04.4: menú móvil desplegable, filtros emergentes, galería de imágenes, URL adicionales, descripciones y promociones.
 
 ## Instalación
-
 ```bash
 npm ci
 npm run dev
 ```
 
-Configura `.env` local y las variables de entorno de Vercel:
-
+Variables de entorno en `.env` local y Vercel:
 ```env
 VITE_SUPABASE_URL=tu_url_de_supabase
 VITE_SUPABASE_ANON_KEY=tu_clave_anon
 ```
 
 ## Migraciones Supabase
-
-Ejecuta en Supabase → SQL Editor, en este orden si aún no lo hiciste:
-
+Ejecutar en SQL Editor, si aún no fueron aplicadas:
 1. `supabase/update_v04_2_product_descriptions.sql`
 2. `supabase/update_v04_4_gallery_promotions.sql`
+3. `supabase/update_v04_5_product_data_and_store_scope.sql`
 
-La migración V04.4 agrega `image_urls`, `catalog_original_price`, `catalog_discount_percent` y `catalog_discount_active`, además de la RPC pública complementaria `clomar_public_catalog_product_extras_v44`.
+La migración V04.5 es idempotente: agrega columnas solo si faltan y normaliza valores nulos. Al final muestra un diagnóstico agrupado por `store_id`. No cambie manualmente el `store_id` de productos hasta verificar que corresponde a la tienda correcta.
 
-La RPC del catálogo público V31 sigue siendo la fuente de productos. La nueva RPC solo añade galería y datos de descuento a los IDs que ya devuelve el catálogo público.
+## Edición de productos
+Panel administrativo → **Productos → Editar producto**. Se pueden editar imagen principal, URLs adicionales, descripciones POS y comerciales, marca, talla, color, precios, descuentos, stock y datos del catálogo.
 
-## Compilar
+## Publicación
+Suba el contenido del proyecto a GitHub y conecte el repositorio a Vercel. Ejecute `npm run build` antes de publicar. No incluya `.env` ni claves privadas en GitHub.
 
-```bash
-npm run build
-```
-
-Vite utiliza `src/main.jsx` y `src/styles.css`. Los archivos de la raíz `main.jsx` y `styles.css` se mantienen sincronizados por compatibilidad.
-
-## Editar productos
-
-En el panel administrativo: **Productos → buscar el artículo → Editar producto**.
-
-- **Imagen principal:** subir archivo o pegar URL pública.
-- **URLs adicionales:** una URL por línea; se muestran como miniaturas en la ficha pública.
-- **Precio regular:** precio anterior de referencia.
-- **Descuento del producto:** activar y escribir el porcentaje (1–90%). El editor muestra el precio final antes de guardar.
-- **Descripción POS:** texto operativo interno.
-- **Descripción comercial:** texto que ve el cliente.
-- **Tallas y colores:** listas de valores separados por coma.
-
-Al guardar un descuento, `products.price` pasa a ser el precio efectivo de venta y `catalog_original_price` conserva el precio regular. Por ello el descuento también se aplica en el POS y en los pedidos web creados por la RPC existente. Compruebe el margen y el precio mínimo antes de activar una promoción.
-
-## Ejemplo de promoción
-
-Precio regular: S/ 300.00 · Descuento: 40% · Precio efectivo: S/ 180.00 · Ahorro: S/ 120.00.
-
-## Notas
-
-- El stock continúa siendo general por producto; no se controla por combinación de talla y color.
-- Las URL de imágenes deben ser públicas y comenzar por `https://` o `http://`.
-- No incluya `.env` ni claves privadas en GitHub.
-- La compilación y las operaciones reales de Supabase deben verificarse en el entorno de producción antes de publicar.
+## Nota de datos
+Si el panel sigue sin mostrar productos después de la migración, revise el resultado del diagnóstico SQL y confirme que el `store_id` del perfil del propietario coincide con el `store_id` de los productos. La aplicación no modifica automáticamente la asociación de productos entre tiendas.

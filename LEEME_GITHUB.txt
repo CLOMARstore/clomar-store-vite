@@ -1,27 +1,9 @@
-CLOMAR STORE V04.4 — INSTALACIÓN
+CLOMAR STORE V04.5 — PAQUETE GITHUB
 
-1. Descomprima el ZIP.
-2. Suba/reemplace el contenido del repositorio GitHub con los archivos de esta carpeta.
-3. En Supabase > SQL Editor ejecute, en orden:
-   - supabase/update_v04_2_product_descriptions.sql (si aún no fue aplicado)
-   - supabase/update_v04_4_gallery_promotions.sql
-4. En Vercel confirme VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
-5. Ejecute npm ci y npm run build; luego despliegue.
+1. Descomprime el ZIP y sube todos los archivos al repositorio GitHub.
+2. En Supabase SQL Editor, ejecuta las migraciones V04.2, V04.4 y V04.5 si aún no están aplicadas.
+3. Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en Vercel.
+4. Ejecuta npm ci y npm run build.
+5. Publica el despliegue en Vercel.
 
-EDICIÓN DE PRODUCTOS
-Panel administrativo > Productos > buscar producto > Editar producto.
-- Imagen principal: archivo o URL pública.
-- URLs adicionales: una URL https:// por línea.
-- Precio regular: precio anterior.
-- Activar descuento: ingrese porcentaje de 1 a 90.
-- El precio final calculado se guarda en products.price y se aplica al POS y al catálogo.
-- Las descripciones POS y comercial se editan en el mismo formulario.
-
-EJEMPLO
-S/ 300.00 con 40% de descuento = S/ 180.00. Ahorro: S/ 120.00.
-
-IMPORTANTE
-- No suba .env ni secretos a GitHub.
-- Las imágenes URL deben ser accesibles públicamente.
-- El inventario por talla/color aún no es independiente.
-- Verifique la compilación y la conexión Supabase antes de publicar producción.
+CAMBIOS: carga administrativa de productos más tolerante, diagnóstico de store_id y alineación de barra fija del catálogo en escritorio.

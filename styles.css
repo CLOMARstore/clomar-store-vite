@@ -9774,3 +9774,112 @@ body.clomar-public-catalog #root {
   .clomar-v4-shell.catalog-v337-home-view .clomar-v44-promo-card{grid-template-columns:44px minmax(0,1fr)!important}
   .clomar-v4-shell.catalog-v337-home-view .clomar-v44-promo-card img{width:44px!important;height:44px!important}
 }
+
+
+/* ============================================================
+   CLOMAR STORE V04.5 — datos del inventario y alineación del catálogo
+   ============================================================ */
+.products-data-notice,
+.products-data-error {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid #dbe5f0;
+  border-radius: 13px;
+  color: #28415f;
+  background: #f7faff;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.products-data-notice strong,
+.products-data-error strong { color: #16365e; font-size: 13px; }
+.products-data-notice small { color: #718198; overflow-wrap: anywhere; }
+.products-data-notice button,
+.products-data-error button { justify-self: start; min-height: 34px; margin-top: 3px; }
+.products-data-error { border-color: #f1c6cb; color: #8e2f3c; background: #fff7f7; }
+.products-data-error strong { color: #a52d3d; }
+
+@media (min-width: 901px) {
+  /* El header desktop real mide 92 px (54 + 38). La banda de catálogo
+     comienza exactamente debajo, no sobre la navegación ni separada de ella. */
+  .clomar-v4-shell .clomar-v4-header {
+    box-sizing: border-box !important;
+    height: 92px !important;
+    min-height: 92px !important;
+    grid-template-rows: 54px 38px !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v335-catalog-stage {
+    position: relative !important;
+    padding-top: 120px !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-sticky-controls {
+    position: fixed !important;
+    top: 92px !important;
+    right: 0 !important;
+    left: 0 !important;
+    z-index: 900 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 120px !important;
+    min-height: 120px !important;
+    max-height: 120px !important;
+    margin: 0 !important;
+    padding: 3px 0 4px !important;
+    display: grid !important;
+    grid-template-rows: 40px minmax(0, 1fr) !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+    border-bottom: 1px solid #dce5ef !important;
+    background: rgba(246, 248, 252, .995) !important;
+    box-shadow: 0 8px 20px rgba(8, 30, 57, .11) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    backdrop-filter: blur(14px) !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-sticky-controls .catalog-v333-category-strip {
+    height: 40px !important;
+    min-height: 40px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content {
+    height: 69px !important;
+    min-height: 0 !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v339-controls-content .catalog-v331-heading {
+    height: 69px !important;
+    min-height: 0 !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-shop {
+    scroll-margin-top: 222px !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view #catalog-category-strip,
+  .clomar-v4-shell.catalog-v337-shop-view #catalog-products {
+    scroll-margin-top: 222px !important;
+  }
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-filters {
+    top: 222px !important;
+    max-height: calc(100dvh - 236px) !important;
+    z-index: 850 !important;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1399px) {
+  .clomar-v4-shell.catalog-v337-shop-view .catalog-v331-filters {
+    top: 222px !important;
+    max-height: calc(100dvh - 236px) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .products-data-notice,
+  .products-data-error { margin: 0 0 10px; padding: 11px 12px; font-size: 11px; }
+}
+/* FIN CLOMAR STORE V04.5 */
